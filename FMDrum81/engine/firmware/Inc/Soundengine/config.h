@@ -1,3 +1,4 @@
+/* MODIFIED for FMDrum81 by alittlesound, 2026-11-29: desktop-port changes marked FMD_DESKTOP; see engine/PORTING.md. */
 /*
  * config.h
  *
@@ -83,6 +84,13 @@
 
 //typedef  uint8_t bool;
 
+#ifdef FMD_DESKTOP
+/* FMDrum81: the STM32 memory placements (tightly-coupled RAM) mean nothing on a desktop, and
+ * Mach-O rejects these section names */
+#define INDTCM
+#define INDTCMZ
+#define IN_ITCM_RAM
+#else
 // Helper to declare variable in CCM memory, pre-loaded from flash at startup
 #define INDTCM __attribute__ ((section(".dtcm")))
 
@@ -90,5 +98,6 @@
 #define INDTCMZ __attribute__ ((section(".dtcmz")))
 
 #define IN_ITCM_RAM __attribute__((section(".itcm_text")))
+#endif
 
 #endif /* CONFIG_H_ */

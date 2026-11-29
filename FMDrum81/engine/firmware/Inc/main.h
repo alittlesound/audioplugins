@@ -1,3 +1,4 @@
+/* MODIFIED for FMDrum81 by alittlesound, 2026-11-29: desktop-port changes marked FMD_DESKTOP; see engine/PORTING.md. */
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
@@ -117,10 +118,12 @@ void Error_Handler(void);
 
 
 // Helper to declare variable in CCM memory, pre-loaded from flash at startup
+#ifndef FMD_DESKTOP /* FMDrum81: see Soundengine/config.h */
 #define INDTCM __attribute__ ((section(".dtcm")))
 
 // Helper to declare variable in CCM memory that is zeroed at startup
 #define INDTCMZ __attribute__ ((section(".dtcmz")))
+#endif
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus
