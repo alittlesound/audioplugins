@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>FMDrum81</string>
 	<key>CFBundleGetInfoString</key>
-	<string>FMDrum81 v1.0.0 Copyright 2026 alittlesound</string>
+	<string>FMDrum81 v1.1.0 Copyright 2026 alittlesound</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.alittlesound.vst3.FMDrum81</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -17,11 +17,11 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleSignature</key>
 	<string>Fm81</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSMinimumSystemVersion</key>
