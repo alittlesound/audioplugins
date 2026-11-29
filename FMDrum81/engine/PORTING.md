@@ -23,7 +23,7 @@ FMDrum81" line.
 | SD card (FatFs) | `port/src/fmd_ff.c` - the FatFs calls used, mapped to normal files |
 | Hardware RNG | xorshift generator (`port/src/fmd_hw.c`) |
 | 4 kHz system tick (TIM14) and sample-block timer | `port/src/fmd_engine.c` advances the tick from the sample count: 4000 ticks per 44140 samples |
-| Output jack switches | `setAuxAvailable()`: the second stereo out (plugin output pair 8, "Aux") folds onto the main pair when the host does not connect it, exactly as when no cable is plugged in |
+| Output jack switches | `setAuxAvailable()`: the hardware's second stereo out (St2, L2, R2) folds onto the main pair, exactly as when no cable is plugged in; the plugin's extra outputs are mono voice outputs instead |
 | Faders | fixed at full; the kit volume parameter is the channel level |
 | LCD, LEDs, buttons, encoder, trigger jacks, UART/USB MIDI | stubs; MIDI out from the sequencer is collected and passed to the host |
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(FMDrum81 VERSION 1.1.0 LANGUAGES C CXX)
+project(FMDrum81 VERSION 1.2.0 LANGUAGES C CXX)
 
 if(NOT DEFINED IPLUG2_DIR)
   set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../iPlug2" CACHE PATH "iPlug2 root directory")

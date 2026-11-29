@@ -39,12 +39,12 @@ static void scenario(void (*setup)(void), int direct, Buf* dst)
         setup();
         { /* let parameter crossfades (delay time) settle before anything plays */
             static float junk[16][64]; float* o[16]; for (int c = 0; c < 16; c++) o[c] = junk[c];
-            for (int b = 0; b < 200; b++) A->render8(o);
+            for (int b = 0; b < 200; b++) A->renderOuts(o);
         }
         for (int b = 0; b < NB; b++) {
             if (b % 300 == 0) { A->seqTriggerVoice(0, 40, 60); A->seqTriggerVoice(3, 35, 60); }
             float* o[16]; for (int c = 0; c < 16; c++) o[c] = (*shared)[b][c];
-            A->render8(o);
+            A->renderOuts(o);
         }
         _exit(0);
     }
@@ -73,6 +73,8 @@ static void s_wetOnly(void) { delaySettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD
 static void s_sendV1(void) { s_send(); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
 static void s_dryV1(void) { A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
 static void s_direct4(void) { A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
+static void s_direct4Send(void) { s_direct4(); delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); A->setParam(FMD_XPAR_SEND_LEVEL(3), 127); }
+static void s_direct4Only(void) { s_direct4(); delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); }
 
 static void compSettings(int base /* -1 = FX1, else first master field */)
 {
@@ -125,10 +127,13 @@ int main(void)
 
     /* 4. direct outputs: voice 4 on its own pair (outputs 9/10) only; without direct outs it plays on main */
     scenario(s_direct4, 1, &r2);
-    CHECK(energy(&r2, 8, 9) > 1e-3, "direct out of voice 4 silent");
-    for (int p = 1; p <= 7; p++) if (p != 4) CHECK(energy(&r2, 2 * p, 2 * p + 1) == 0, "pair %d not silent", p);
+    CHECK(energy(&r2, 5, 5) > 1e-3, "direct out of voice 4 silent");
+    for (int c = 2; c <= 9; c++) if (c != 5) CHECK(energy(&r2, c, c) == 0, "channel %d not silent", c);
     scenario(s_direct4, 0, &r2);
     CHECK(memcmp(r1, r2, sizeof(Buf)) == 0, "direct-out fallback differs from St1");
+    /* a voice on its own output ignores its send */
+    scenario(s_direct4Send, 1, &r2); scenario(s_direct4Only, 1, &r3);
+    CHECK(memcmp(r2, r3, sizeof(Buf)) == 0, "a voice on its own output still feeds its send");
 
     /* 6. master channel: the master compressor on the main mix = FX1's compressor with every voice inserted */
     scenario(s_masterComp, 1, &r1); scenario(s_fx1CompAll, 1, &r2);
@@ -138,7 +143,7 @@ int main(void)
     CHECK(diff > 1, "master compressor changes nothing");
     /* fader down: main silent, a direct output untouched */
     scenario(s_masterOff, 1, &r1);
-    CHECK(energy(&r1, 0, 1) == 0 && energy(&r1, 8, 9) > 1e-3, "master fader at 0 wrong (main %g, direct %g)", energy(&r1, 0, 1), energy(&r1, 8, 9));
+    CHECK(energy(&r1, 0, 1) == 0 && energy(&r1, 5, 5) > 1e-3, "master fader at 0 wrong (main %g, direct %g)", energy(&r1, 0, 1), energy(&r1, 5, 5));
     /* fader at 127: +6.2 dB (x2.05) */
     scenario(s_masterUp, 1, &r1);
     const double ratio = sqrt(energy(&r1, 0, 1) / energy(&r3, 0, 1));

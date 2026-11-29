@@ -186,7 +186,7 @@ void EngineHost::RenderBlock()
   float buf[kOutChans][kBlock];
   float* o[kOutChans];
   for (int c = 0; c < kOutChans; c++) o[c] = buf[c];
-  mApi->render8(o);
+  mApi->renderOuts(o);
   for (int i = 0; i < kBlock; i++) { float f[kOutChans]; for (int c = 0; c < kOutChans; c++) f[c] = buf[c][i]; mReader.Write(f, kOutChans); }
   uint8_t s, d1, d2;
   while (mApi->midiOut(&s, &d1, &d2)) {
@@ -269,10 +269,10 @@ void EngineHost::Process(T** outs, int nOutChans, int nFrames, const HostTime& t
   }
   if (mSnapReq.load() == 1) { mSnapLen = mApi->stateSave(mSnapBuf.data(), (int)mSnapBuf.size()); mSnapReq = 2; }
   auto has = [&](int c) { return c < nOutChans && outs[c] != nullptr; };
-  const bool aux = has(14) && has(15);
+  const bool aux = has(8) && has(9);
   if (aux != mAuxAvail) { mApi->setAuxAvailable(aux); mAuxAvail = aux; }
   int direct = 0;
-  for (int v = 0; v < FMD_NUM_VOICES; v++) if (has(2 + 2 * v) && has(3 + 2 * v)) direct |= 1 << v;
+  for (int v = 0; v < FMD_NUM_VOICES; v++) if (has(2 + v)) direct |= 1 << v;
   if (direct != mDirectMask) { mApi->setDirectAvailable(direct); mDirectMask = direct; }
   const int nOut = std::min(nOutChans, kOutChans);
 

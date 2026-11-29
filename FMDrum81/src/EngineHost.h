@@ -26,7 +26,7 @@ class EngineHost {
 public:
   static constexpr double kEngineRate = 44140.0;
   static constexpr int kBlock = 64;
-  static constexpr int kOutChans = 16;
+  static constexpr int kOutChans = 10;
 
   EngineHost();
   ~EngineHost();
@@ -40,9 +40,9 @@ public:
   void Reset(double hostRate);
   int LatencyHostSamples() const;
 
-  // Audio thread. outs: up to 16 channels in output order - main L/R, voice 1-6 direct (L/R each),
-  // aux L/R (the hardware's second stereo out). A null pointer means that channel is not connected;
-  // voices whose direct pair is not connected, and the aux pair, then play on the main outputs.
+  // Audio thread. outs: up to 10 channels - main L/R, voice 1-6 direct outputs (mono), aux L/R (the
+  // hardware's second stereo out). A null pointer means that channel is not connected; voices whose
+  // output is not connected, and the aux pair, then play on the main outputs.
   // T is float or double (instantiated for both).
   template <typename T>
   void Process(T** outs, int nOutChans, int nFrames, const HostTime& t, const HostMidi* midi, int nMidi,

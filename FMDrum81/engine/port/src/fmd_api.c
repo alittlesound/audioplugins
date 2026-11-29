@@ -279,5 +279,5 @@ __attribute__((visibility("default"))) const FmdApi FMD_API_NAME = {
     api_stateSize, api_stateSave, api_stateLoad,
     api_importKit, api_exportKit,
     api_voicePeak,
-    fmd_engine_render8, api_setDirectAvailable, api_masterPeak,
+    fmd_engine_renderOuts, api_setDirectAvailable, api_masterPeak,
 };

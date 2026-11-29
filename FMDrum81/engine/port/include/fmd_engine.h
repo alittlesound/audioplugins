@@ -8,7 +8,7 @@ extern "C" {
 #define FMD_ENGINE_RATE 44140.0 /* REAL_FS in the firmware */
 void fmd_engine_init(const char* dataFolder);
 void fmd_engine_render(float* outMainL, float* outMainR, float* outAuxL, float* outAuxR);
-void fmd_engine_render8(float** outs);
+void fmd_engine_renderOuts(float** outs);
 void fmd_triggerVoice(int voice, int velocity, int note);
 #ifdef __cplusplus
 }

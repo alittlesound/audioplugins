@@ -33,9 +33,9 @@ FMDrum81 is not made or endorsed by Erica Synths (see [NOTICE.md](NOTICE.md)).
   loops ("Run with DAW" can switch this off and leave the voices to MIDI notes);
   every sound parameter can be automated; MIDI notes play the voices (kick 36,
   snare 38, toms 45/48, cymbal 49, closed hat 42, open hat 46 by default);
-  up to 8 stereo outputs (main, a direct output for each voice set to Out "Dir",
-  and the hardware's second stereo out as "Aux"; anything not connected plays on
-  the main pair); Export MIDI and drag-and-drop
+  8 outputs: main stereo plus a mono output for each voice whose Out is set
+  to "Dir" (such a voice skips the FX buses, its send and the master; if the host
+  does not connect its output it plays on the main pair); Export MIDI and drag-and-drop
   of the current pattern as a MIDI clip.
 - **LXR-02 kit files** (.SND) can be imported and exported.
 - Window size 50/100/150/200 %. Up to 16 instances in one project.

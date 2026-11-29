@@ -1,7 +1,7 @@
 #define PLUG_NAME "FMDrum81"
 #define PLUG_MFR "alittlesound"
-#define PLUG_VERSION_HEX 0x00010100
-#define PLUG_VERSION_STR "1.1.0"
+#define PLUG_VERSION_HEX 0x00010200
+#define PLUG_VERSION_STR "1.2.0"
 #define PLUG_UNIQUE_ID 'Fm81'
 #define PLUG_MFR_ID 'Alts'
 #define PLUG_URL_STR "https://github.com/alittlesound/macplugins"
@@ -13,10 +13,10 @@
 #define BUNDLE_MFR "alittlesound"
 #define BUNDLE_DOMAIN "com"
 
-// stereo, or 8 stereo outputs: main, voice 1-6 direct outputs, aux (the hardware's second stereo out)
+// stereo, or 8 outputs: main stereo plus a mono output for each voice set to Out "Dir"
 #define PLUG_CHANNEL_IO " \
 0-2 \
-0-2.2.2.2.2.2.2.2"
+0-2.1.1.1.1.1.1"
 
 #define PLUG_LATENCY 0
 #define PLUG_TYPE 1
