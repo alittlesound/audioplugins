@@ -16,14 +16,17 @@ static const char* kDirNames[4] = { "fwd", "rev", "p-p", "rnd" };
 static const char* kRatchetNames[6] = { "off", "x2", "x3", "x4", "x6", "x8" };
 
 // Runs every frame (IGraphics asks each control whether it is dirty): keeps the editor showing the
-// selected voice and the FX section showing the controls of the chosen effect.
+// selected voice and the FX section showing the controls of the chosen bus and effect. f returns
+// true when it changed what is shown; the Watcher then reports itself dirty over the whole window so
+// the controls that just appeared are drawn in this frame (marking them dirty from inside this check
+// is too late for some hosts' redraw, which left them invisible until touched).
 class Watcher : public IControl {
 public:
-  Watcher(std::function<void()> f) : IControl(IRECT()), mF(std::move(f)) { mIgnoreMouse = true; }
+  Watcher(const IRECT& r, std::function<bool()> f) : IControl(r), mF(std::move(f)) { mIgnoreMouse = true; }
   void Draw(IGraphics&) override {}
-  bool IsDirty() override { mF(); return false; }
+  bool IsDirty() override { return mF(); }
 private:
-  std::function<void()> mF;
+  std::function<bool()> mF;
 };
 
 static bool IsListed(const FmdApi& a, int lxr)
@@ -441,10 +444,10 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->AttachControl(new Button(IRECT(1470, 924, 1574, 950), "Clear pattern", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdPatternClear, p.EditPattern()); }, nullptr, 11.f));
 
   // show only the selected voice's editor and the selected bus's controls for its effect and mode
-  g->AttachControl(new Watcher([g, &p, lastVoice = -1, lastKey = -1]() mutable {
+  g->AttachControl(new Watcher(g->GetBounds(), [g, &p, lastVoice = -1, lastKey = -1]() mutable {
     const int bus = p.mFxBus, fxType = p.Api()->getParam(kBusParams[bus][0]), mode = p.Api()->getParam(kBusMode[bus]) ? 1 : 0;
     const int key = bus * 100 + fxType * 10 + mode;
-    if (p.mVoice == lastVoice && key == lastKey) return;
+    if (p.mVoice == lastVoice && key == lastKey) return false;
     lastVoice = p.mVoice; lastKey = key;
     for (int v = 0; v < 6; v++) { char grp[16]; snprintf(grp, sizeof grp, "voice%d", v); g->ForControlInGroup(grp, [v, &p](IControl* c) { c->Hide(v != p.mVoice); }); }
     for (int b = 0; b < kNumBuses; b++)
@@ -457,6 +460,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
         }
       }
     g->SetAllControlsDirty();
+    return true;
   }));
 }
 
