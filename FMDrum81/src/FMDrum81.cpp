@@ -46,6 +46,7 @@ FMDrum81::FMDrum81(const InstanceInfo& info)
     mParamForLxr[lxr] = idx;
     int lo = 0, hi = 127, cur = 0;
     if (a) { a->paramRange(lxr, &lo, &hi); cur = a->getParam(lxr); }
+    if (hi <= lo) hi = lo + 1; // a parameter needs two values (the reverb-type list has only one entry)
     GetParam(idx)->InitInt(kExposed[i].name, cur, lo, hi);
     if (a) {
       // label values only when some value has a name; then label every value (Audio Units
