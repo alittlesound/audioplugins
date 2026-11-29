@@ -55,8 +55,8 @@ def main():
             run([a.cc] + af + flags + [f'-DFMD_API_NAME=fmd_api_{k}', '-c', os.path.join(ROOT, 'port/src/fmd_api.c'), '-o', api_o])
             out = os.path.join(odir, f'fmd_engine_{k}.o')
             if mac:
-                # export only this copy's table; -d turns any remaining common symbols into definitions
-                run(['ld', '-r', '-d', '-arch', arch, '-exported_symbol', f'_fmd_api_{k}', '-o', out, api_o] + objs)
+                # export only this copy's table (everything else becomes local to the copy)
+                run(['ld', '-r', '-arch', arch, '-exported_symbol', f'_fmd_api_{k}', '-o', out, api_o] + objs)
             else:
                 run(['ld', '-r', '-o', out, api_o] + objs)
                 run(['objcopy', '--localize-hidden', out])
