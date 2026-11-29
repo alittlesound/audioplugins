@@ -118,7 +118,10 @@ void Error_Handler(void);
 
 
 // Helper to declare variable in CCM memory, pre-loaded from flash at startup
-#ifndef FMD_DESKTOP /* FMDrum81: see Soundengine/config.h */
+#ifdef FMD_DESKTOP /* FMDrum81: no STM32 memory sections on a desktop, see Soundengine/config.h */
+#define INDTCM
+#define INDTCMZ
+#else
 #define INDTCM __attribute__ ((section(".dtcm")))
 
 // Helper to declare variable in CCM memory that is zeroed at startup
