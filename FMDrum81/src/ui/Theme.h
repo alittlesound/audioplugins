@@ -24,7 +24,9 @@ inline const IColor kStepOffAlt(255, 38, 40, 45);
 inline const IColor kStepOut(255, 28, 29, 33);   // beyond the track length
 inline const IColor kCap(255, 217, 212, 202);
 
+// every text size in the UI code is the original design size; kFontBump makes all of it larger
+constexpr float kFontBump = 4.f;
 inline IText Txt(float size, const IColor& c = kText, EAlign a = EAlign::Center, EVAlign v = EVAlign::Middle)
-{ return IText(size, c, "Roboto-Regular", a, v); }
+{ return IText(size + kFontBump, c, "Roboto-Regular", a, v); }
 
 }} // namespace fmd::ui

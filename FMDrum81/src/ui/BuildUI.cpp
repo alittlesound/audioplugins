@@ -10,6 +10,7 @@
 namespace fmd { namespace ui {
 
 static const char* kVoiceNames[6] = { "Drum 1", "Drum 2", "Drum 3", "Snare / Clap", "Cymbal", "Hi-hat" };
+static const char* kStripNames[6] = { "Drum 1", "Drum 2", "Drum 3", "Snr/Clap", "Cymbal", "Hi-hat" };
 static const char* kTrackNames[7] = { "Drum 1", "Drum 2", "Drum 3", "Snare", "Cymbal", "Hat closed", "Hat open" };
 static const char* kDirNames[4] = { "fwd", "rev", "p-p", "rnd" };
 static const char* kRatchetNames[6] = { "off", "x2", "x3", "x4", "x6", "x8" };
@@ -38,8 +39,8 @@ static void AddLxrControl(IGraphics* g, FMDrum81& p, const IRECT& cell, int lxr,
   const FmdApi* a = p.Api();
   const int idx = p.ParamForLxr(lxr);
   if (idx < 0) return;
-  if (IsListed(*a, lxr)) g->AttachControl(new MenuBox(cell.GetCentredInside(50, 46).GetVShifted(-8), idx, label), kNoTag, group);
-  else g->AttachControl(new ArcKnob(cell.GetCentredInside(44, 64), idx, label, a->paramDtype(lxr) == 4 /* +-63 */), kNoTag, group);
+  if (IsListed(*a, lxr)) g->AttachControl(new MenuBox(IRECT(cell.MW() - 26, cell.T + 2, cell.MW() + 26, cell.T + 52), idx, label), kNoTag, group);
+  else g->AttachControl(new ArcKnob(IRECT(cell.L, cell.T, cell.R, cell.B), idx, label, a->paramDtype(lxr) == 4 /* +-63 */), kNoTag, group);
 }
 
 void BuildUI(IGraphics* g, FMDrum81& p)
@@ -67,10 +68,10 @@ void BuildUI(IGraphics* g, FMDrum81& p)
 
   // ---------------------------------------------------------------- top bar
   g->AttachControl(new Panel(IRECT(16, 14, 1584, 62), kPanel, kBorder, 10.f));
-  g->AttachControl(new Wordmark(IRECT(30, 14, 204, 62)));
+  g->AttachControl(new Wordmark(IRECT(28, 14, 214, 62)));
 
   // kit selector
-  g->AttachControl(new ITextControl(IRECT(204, 14, 240, 62), "KIT", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new ITextControl(IRECT(210, 14, 240, 62), "KIT", Txt(10.f, kMuted, EAlign::Far)));
   g->AttachControl(new Button(IRECT(246, 24, 272, 52), "<", [&p](IControl*) { p.LoadKit((p.mKitSlot + 63) % 64); }));
   auto kitLabel = [&p]() { char n[16]; p.Api()->kitName(p.mKitSlot, n, 16); char b[32]; snprintf(b, sizeof b, "%02d %s", p.mKitSlot + 1, n); return std::string(b); };
   auto kitBuild = [&p](IPopupMenu& m) {
@@ -137,19 +138,19 @@ void BuildUI(IGraphics* g, FMDrum81& p)
 
   // ---------------------------------------------------------------- voices (mixer)
   g->AttachControl(new Panel(IRECT(16, 74, 508, 622), kPanel, kBorder, 10.f, "VOICES"));
-  g->AttachControl(new ITextControl(IRECT(300, 74, 498, 100), "click a voice to edit it", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new ITextControl(IRECT(260, 74, 498, 102), "click a voice to edit it", Txt(10.f, kMuted, EAlign::Far)));
   const float sw = (472.f - 5 * 6.f) / 6.f;
   for (int v = 0; v < 6; v++) {
     const float x0 = 26 + v * (sw + 6), x1 = x0 + sw, xm = (x0 + x1) / 2;
     g->AttachControl(new Button(IRECT(x0, 104, x1, 590), "", [&p, v](IControl*) { p.mVoice = v; p.mTrack = v; }, nullptr));
     // selection outline drawn by a panel that follows mVoice
     g->AttachControl(new DynText(IRECT(x0, 108, x1, 128), [v]() { return std::to_string(v + 1); }, Txt(16.f, kRedText)));
-    g->AttachControl(new ITextControl(IRECT(x0, 128, x1, 152), kVoiceNames[v], Txt(11.f)));
-    g->AttachControl(new ArcKnob(IRECT(xm - 20, 156, xm + 20, 216), p.ParamForLxr(kPan[v]), "Pan", true));
-    g->AttachControl(new Fader(IRECT(xm - 17, 224, xm + 13, 400), p.ParamForLxr(kVolume[v])));
-    g->AttachControl(new LevelMeter(IRECT(xm + 17, 226, xm + 23, 398), [&p, v]() { return p.Engine().TakeVoicePeak(v); }));
+    g->AttachControl(new ITextControl(IRECT(x0 - 2, 128, x1 + 2, 152), kStripNames[v], Txt(11.f)));
+    g->AttachControl(new ArcKnob(IRECT(xm - 24, 152, xm + 24, 222), p.ParamForLxr(kPan[v]), "Pan", true));
+    g->AttachControl(new Fader(IRECT(xm - 17, 226, xm + 13, 398), p.ParamForLxr(kVolume[v])));
+    g->AttachControl(new LevelMeter(IRECT(xm + 17, 228, xm + 23, 396), [&p, v]() { return p.Engine().TakeVoicePeak(v); }));
     const int volIdx = p.ParamForLxr(kVolume[v]);
-    g->AttachControl(new DynText(IRECT(x0, 402, x1, 416), [&p, volIdx]() { WDL_String s; p.GetParam(volIdx)->GetDisplay(s); return std::string(s.Get()); }, Txt(10.f, kTextDim)));
+    g->AttachControl(new DynText(IRECT(x0, 400, x1, 418), [&p, volIdx]() { WDL_String s; p.GetParam(volIdx)->GetDisplay(s); return std::string(s.Get()); }, Txt(10.f, kTextDim)));
     // mute: the voice's sequencer track(s); solo: mute every other track
     auto tracksOf = [](int v) { return v == 5 ? std::vector<int>{ 5, 6 } : std::vector<int>{ v }; };
     g->AttachControl(new Button(IRECT(xm - 28, 420, xm - 1, 442), "M", [&p, v, tracksOf](IControl*) {
@@ -175,15 +176,15 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   private: FMDrum81& mP; float mSw; int mLast = -1;
   };
   g->AttachControl(new SelOutline(p, sw));
-  g->AttachControl(new ITextControl(IRECT(26, 594, 498, 614), "red dice = new sound   blue dice = new beat   M/S = mute / solo the voice's sequencer track", Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new ITextControl(IRECT(26, 594, 498, 614), "red dice = new sound   blue dice = new beat   M/S = mute / solo", Txt(10.f, kMuted, EAlign::Near)));
 
   // ---------------------------------------------------------------- voice editor
   g->AttachControl(new Panel(IRECT(520, 74, 1284, 622), kPanel, kBorder, 10.f));
   g->AttachControl(new DynText(IRECT(532, 80, 900, 108), [&p]() { return std::string("Voice ") + std::to_string(p.mVoice + 1) + "  " + kVoiceNames[p.mVoice]; }, Txt(16.f, kText, EAlign::Near)));
-  g->AttachControl(new ITextControl(IRECT(940, 80, 990, 108), "Amount", Txt(10.f, kMuted, EAlign::Far)));
-  g->AttachControl(new AmountSlider(IRECT(996, 80, 1110, 108), [&p]() { return p.mAmount; }, [&p](double v) { p.mAmount = v; }));
-  g->AttachControl(new Button(IRECT(1116, 82, 1222, 106), "Randomize voice", [&p](IControl*) { p.RandomizeVoice(p.mVoice); }, nullptr, 11.f));
-  g->AttachControl(new Button(IRECT(1226, 82, 1274, 106), "Undo", [&p](IControl*) { p.Undo(); }, nullptr, 11.f));
+  g->AttachControl(new ITextControl(IRECT(880, 80, 950, 108), "Amount", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new AmountSlider(IRECT(956, 80, 1072, 108), [&p]() { return p.mAmount; }, [&p](double v) { p.mAmount = v; }));
+  g->AttachControl(new Button(IRECT(1078, 82, 1214, 106), "Randomize voice", [&p](IControl*) { p.RandomizeVoice(p.mVoice); }, nullptr, 11.f));
+  g->AttachControl(new Button(IRECT(1218, 82, 1274, 106), "Undo", [&p](IControl*) { p.Undo(); }, nullptr, 11.f));
   const float gw = (744.f - 16.f) / 3.f, gh = (496.f - 16.f) / 3.f;
   for (int v = 0; v < 6; v++) {
     char group[16]; snprintf(group, sizeof group, "voice%d", v);
@@ -195,8 +196,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       auto* dice = new Button(IRECT(gx + gw - 30, gy + 5, gx + gw - 8, gy + 25), "", [&p, v, gi](IControl*) { p.RandomizeGroup(v, gi); }, nullptr, 12.f, Button::Icon::Dice, kRed);
       dice->SetTooltip("Randomize this group"); g->AttachControl(dice, kNoTag, group);
       for (int c = 0; c < gd.n; c++) {
-        const float cx = gx + 8 + (c % 4) * 57.f, cy = gy + 28 + (c / 4) * 66.f;
-        AddLxrControl(g, p, IRECT(cx, cy, cx + 54, cy + 64), gd.ctrls[c].lxr, gd.ctrls[c].label, group);
+        const float cx = gx + 8 + (c % 4) * 57.f, cy = gy + 27 + (c / 4) * 66.f;
+        AddLxrControl(g, p, IRECT(cx, cy, cx + 54, cy + 66), gd.ctrls[c].lxr, gd.ctrls[c].label, group);
       }
     }
   }
@@ -223,8 +224,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       int n = 0;
       for (int c = 0; c < kFx[t].n; c++) {
         if (kFx[t].ctrls[c].lxr == PAR_FX_TYPE) continue;
-        const float cx = 1306 + (n % 4) * 67.f, cy = 140 + (n / 4) * 74.f;
-        AddLxrControl(g, p, IRECT(cx, cy, cx + 64, cy + 64), kFx[t].ctrls[c].lxr, kFx[t].ctrls[c].label, group);
+        const float cx = 1306 + (n % 4) * 67.f, cy = 138 + (n / 4) * 78.f;
+        AddLxrControl(g, p, IRECT(cx, cy, cx + 64, cy + 74), kFx[t].ctrls[c].lxr, kFx[t].ctrls[c].label, group);
         n++;
       }
     }
@@ -234,13 +235,13 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->AttachControl(new Panel(IRECT(1296, 312, 1584, 622), kPanel, kBorder, 10.f, "GLOBAL & MORPH"));
   {
     struct G { int lxr; const char* label; } gl[] = { { PAR_SHUFFLE, "Shuffle" }, { PAR_ROLL, "Roll rate" }, { PAR_VOICE_DECIMATION_ALL, "Bit rate" },
-                                                       { PAR_MORPH, "Morph" }, { PAR_MORPH_KIT_DEST, "Morph to kit" } };
+                                                       { PAR_MORPH, "Morph" }, { PAR_MORPH_KIT_DEST, "Morph kit" } };
     for (int i = 0; i < 5; i++) {
-      const float cx = 1306 + (i % 4) * 67.f, cy = 344 + (i / 4) * 78.f;
-      AddLxrControl(g, p, IRECT(cx, cy, cx + 64, cy + 64), gl[i].lxr, gl[i].label, "");
+      const float cx = 1306 + (i % 4) * 67.f, cy = 342 + (i / 4) * 82.f;
+      AddLxrControl(g, p, IRECT(cx, cy, cx + 64, cy + 74), gl[i].lxr, gl[i].label, "");
     }
-    g->AttachControl(new ITextControl(IRECT(1306, 500, 1574, 520), "Tempo follows your DAW.", Txt(10.f, kMuted, EAlign::Near)));
-    g->AttachControl(new ITextControl(IRECT(1306, 518, 1574, 538), "Morph blends this kit toward the target kit.", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new ITextControl(IRECT(1306, 504, 1574, 524), "Tempo follows your DAW.", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new ITextControl(IRECT(1306, 524, 1574, 544), "Morph blends toward the target kit.", Txt(10.f, kMuted, EAlign::Near)));
     g->AttachControl(new Button(IRECT(1306, 552, 1438, 580), "Import kit file...", [&p](IControl* c) {
       WDL_String file, dir; c->GetUI()->PromptForFile(file, dir, EFileAction::Open, "SND snd", [&p](const WDL_String& f, const WDL_String&) {
         if (f.GetLength()) { bool ok = false; p.Engine().WithEngine([&](const FmdApi& a) { ok = a.fileImportKit(f.Get(), p.mKitSlot); }); if (ok) p.LoadKit(p.mKitSlot); } });
@@ -253,32 +254,39 @@ void BuildUI(IGraphics* g, FMDrum81& p)
 
   // ---------------------------------------------------------------- sequencer
   g->AttachControl(new Panel(IRECT(16, 634, 1336, 986), kPanel, kBorder, 10.f));
-  g->AttachControl(new DynText(IRECT(28, 640, 420, 668), [&p]() { return "SEQUENCER  -  PATTERN " + PatternName(p.EditPattern()); }, Txt(13.f, kText, EAlign::Near)));
-  g->AttachControl(new DynText(IRECT(330, 640, 560, 668), [&p]() { return std::string("Track: ") + kTrackNames[p.mTrack]; }, Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new DynText(IRECT(28, 640, 300, 668), [&p]() { return "SEQUENCER  -  PATTERN " + PatternName(p.EditPattern()); }, Txt(13.f, kText, EAlign::Near)));
+  g->AttachControl(new DynText(IRECT(300, 640, 470, 668), [&p]() { return std::string("Track: ") + kTrackNames[p.mTrack]; }, Txt(10.f, kMuted, EAlign::Near)));
   {
     auto pat = [&p]() { return p.EditPattern(); };
     ValueBox::Spec len; len.label = "Length"; len.lo = 1; len.hi = 64; len.dflt = 16;
     len.get = [&p, pat]() { return p.Api()->trackLength(pat(), p.mTrack); };
-    len.set = [&p, pat](int v) { p.Engine().PostCmd(EngineHost::kCmdTrackLength, pat(), p.mTrack, v); };
-    g->AttachControl(new ValueBox(IRECT(600, 644, 690, 668), len));
+    // with "All lanes" lit, Length sets every track of the pattern
+    static bool sAllLanes = false;
+    len.set = [&p, pat](int v) {
+      if (sAllLanes) for (int t = 0; t < FMD_NUM_TRACKS; t++) p.Engine().PostCmd(EngineHost::kCmdTrackLength, pat(), t, v);
+      else p.Engine().PostCmd(EngineHost::kCmdTrackLength, pat(), p.mTrack, v);
+    };
+    g->AttachControl(new ValueBox(IRECT(470, 644, 574, 668), len));
+    auto* all = new Button(IRECT(578, 644, 664, 668), "All lanes", [](IControl*) { sAllLanes = !sAllLanes; }, []() { return sAllLanes; }, 11.f);
+    all->SetTooltip("When lit, changing Length changes every lane of this pattern"); g->AttachControl(all);
     ValueBox::Spec dir; dir.label = "Direction"; dir.lo = 0; dir.hi = 3; dir.listed = true;
     dir.get = [&p, pat]() { return p.Api()->trackDirection(pat(), p.mTrack); };
     dir.set = [&p, pat](int v) { p.Engine().PostCmd(EngineHost::kCmdTrackDir, pat(), p.mTrack, v); };
     dir.text = [](int v) { return std::string(kDirNames[v & 3]); };
-    g->AttachControl(new ValueBox(IRECT(696, 644, 800, 668), dir));
+    g->AttachControl(new ValueBox(IRECT(672, 644, 804, 668), dir));
     static int sHits = 4, sRot = 0;
     ValueBox::Spec hits; hits.label = "Euclid hits"; hits.lo = 1; hits.hi = 64; hits.dflt = 4;
     hits.get = []() { return sHits; };
     hits.set = [&p, pat](int v) { sHits = v; p.Engine().PostCmd(EngineHost::kCmdEuclid, pat(), p.mTrack, sHits, sRot); };
-    g->AttachControl(new ValueBox(IRECT(806, 644, 916, 668), hits));
+    g->AttachControl(new ValueBox(IRECT(810, 644, 936, 668), hits));
     ValueBox::Spec rot; rot.label = "Rotate"; rot.lo = 0; rot.hi = 63;
     rot.get = []() { return sRot; };
     rot.set = [&p, pat](int v) { sRot = v; p.Engine().PostCmd(EngineHost::kCmdEuclid, pat(), p.mTrack, sHits, sRot); };
-    g->AttachControl(new ValueBox(IRECT(922, 644, 1010, 668), rot));
-    g->AttachControl(new MenuButton(IRECT(1020, 644, 1116, 668), []() { return std::string("Copy to..."); },
+    g->AttachControl(new ValueBox(IRECT(942, 644, 1048, 668), rot));
+    g->AttachControl(new MenuButton(IRECT(1058, 644, 1170, 668), []() { return std::string("Copy to..."); },
       [](IPopupMenu& m) { for (int t = 0; t < 7; t++) m.AddItem(kTrackNames[t]); },
       [&p, pat](int t, MenuButton*) { p.Engine().PostCmd(EngineHost::kCmdTrackCopy, pat(), p.mTrack, t); }, 11.f));
-    g->AttachControl(new Button(IRECT(1120, 644, 1180, 668), "Clear", [&p, pat](IControl*) { p.Engine().PostCmd(EngineHost::kCmdTrackClear, pat(), p.mTrack); }, nullptr, 11.f));
+    g->AttachControl(new Button(IRECT(1176, 644, 1246, 668), "Clear", [&p, pat](IControl*) { p.Engine().PostCmd(EngineHost::kCmdTrackClear, pat(), p.mTrack); }, nullptr, 11.f));
   }
   // track rows
   for (int t = 0; t < 7; t++) {
@@ -313,17 +321,22 @@ void BuildUI(IGraphics* g, FMDrum81& p)
 
   // step inspector
   g->AttachControl(new Panel(IRECT(26, 872, 1326, 908), kCard, IColor(255, 58, 62, 71), 8.f));
-  g->AttachControl(new DynText(IRECT(36, 872, 210, 908), [&p]() { return "STEP " + std::to_string(p.mStep + 1) + "  " + kTrackNames[p.mTrack]; }, Txt(10.f, kBlue, EAlign::Near)));
+  g->AttachControl(new DynText(IRECT(36, 872, 200, 908), [&p]() { return "STEP " + std::to_string(p.mStep + 1) + "  " + kTrackNames[p.mTrack]; }, Txt(10.f, kBlue, EAlign::Near)));
   {
     auto getStep = [&p]() { FmdStep s; p.Api()->stepGet(p.EditPattern(), p.mTrack, p.mStep, &s); return s; };
     auto field = [&p, getStep](std::function<int(const FmdStep&)> get, std::function<void(FmdStep&, int)> set) {
       return std::make_pair([getStep, get]() { return get(getStep()); }, [&p, getStep, set](int v) { FmdStep s = getStep(); set(s, v); p.SetStep(p.mTrack, p.mStep, s); });
     };
-    auto add = [&](float x0, float x1, const char* label, int lo, int hi, int dflt, bool listed, std::function<int(const FmdStep&)> get,
+    // each field is as wide as its label (measured in the UI font) plus its box
+    float xCur = 196;
+    auto add = [&](float, float, const char* label, int lo, int hi, int dflt, bool listed, std::function<int(const FmdStep&)> get,
                    std::function<void(FmdStep&, int)> set, std::function<std::string(int)> text = nullptr, float boxW = 46.f) {
       ValueBox::Spec s; s.label = label; s.lo = lo; s.hi = hi; s.dflt = dflt; s.listed = listed; s.boxW = boxW;
       auto f = field(get, set); s.get = f.first; s.set = f.second; s.text = text;
-      g->AttachControl(new ValueBox(IRECT(x0, 878, x1, 902), s));
+      IRECT m; g->MeasureText(Txt(10.f, kMuted, EAlign::Far), label, m);
+      const float w = m.W() + 6 + boxW;
+      g->AttachControl(new ValueBox(IRECT(xCur, 878, xCur + w, 902), s));
+      xCur += w + 12;
     };
     add(212, 290, "Vel", 1, 127, 100, false, [](const FmdStep& s) { return (int)s.velocity; }, [](FmdStep& s, int v) { s.velocity = (uint8_t)v; });
     add(296, 380, "Note", 0, 127, 60, false, [](const FmdStep& s) { return (int)s.note; }, [](FmdStep& s, int v) { s.note = (uint8_t)v; },
@@ -334,35 +347,35 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     add(712, 790, "Shift", -7, 7, 0, false, [](const FmdStep& s) { return (int)s.shift; }, [](FmdStep& s, int v) { s.shift = (int8_t)v; }, [](int v) { return (v > 0 ? "+" : "") + std::to_string(v); });
     const int nTargets = p.Api()->modTargetCount();
     auto targetName = [&p](int v) { char b[40]; p.Api()->modTargetName(v, b, 40); return std::string(b); };
-    add(796, 974, "Lock 1", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock1Target; }, [](FmdStep& s, int v) { s.lock1Target = (uint8_t)v; }, targetName, 128.f);
+    add(796, 974, "Lock 1", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock1Target; }, [](FmdStep& s, int v) { s.lock1Target = (uint8_t)v; }, targetName, 122.f);
     add(978, 1030, "=", 0, 127, 64, false, [](const FmdStep& s) { return (int)s.lock1Value; }, [](FmdStep& s, int v) { s.lock1Value = (uint8_t)v; });
-    add(1036, 1214, "Lock 2", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock2Target; }, [](FmdStep& s, int v) { s.lock2Target = (uint8_t)v; }, targetName, 128.f);
+    add(1036, 1214, "Lock 2", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock2Target; }, [](FmdStep& s, int v) { s.lock2Target = (uint8_t)v; }, targetName, 122.f);
     add(1218, 1270, "=", 0, 127, 64, false, [](const FmdStep& s) { return (int)s.lock2Value; }, [](FmdStep& s, int v) { s.lock2Value = (uint8_t)v; });
   }
   // song row
-  g->AttachControl(new Button(IRECT(26, 918, 132, 944), "Song mode", [&p](IControl*) {
+  g->AttachControl(new Button(IRECT(26, 918, 140, 944), "Song mode", [&p](IControl*) {
     const int on = !p.Api()->songIsEnabled(); p.Engine().WithEngine([on](const FmdApi& a) { a.songSetEnabled(on); });
   }, [&p]() { return p.Api()->songIsEnabled() != 0; }, 11.f));
-  g->AttachControl(new Button(IRECT(138, 918, 270, 944), "Add pattern to song", [&p](IControl*) {
+  g->AttachControl(new Button(IRECT(146, 918, 312, 944), "Add pattern to song", [&p](IControl*) {
     const int pat = p.EditPattern();
     p.Engine().WithEngine([pat](const FmdApi& a) { for (int i = 0; i < FMD_SONG_LENGTH; i++) if (a.songGet(i) >= FMD_SONG_END) { a.songSet(i, pat); if (i + 1 < FMD_SONG_LENGTH) a.songSet(i + 1, FMD_SONG_END); break; } });
   }, nullptr, 11.f));
-  g->AttachControl(new Button(IRECT(276, 918, 360, 944), "Clear song", [&p](IControl*) {
+  g->AttachControl(new Button(IRECT(318, 918, 420, 944), "Clear song", [&p](IControl*) {
     p.Engine().WithEngine([](const FmdApi& a) { a.songSet(0, FMD_SONG_END); });
   }, nullptr, 11.f));
-  g->AttachControl(new DynText(IRECT(370, 918, 1326, 944), [&p]() {
+  g->AttachControl(new DynText(IRECT(432, 918, 1326, 944), [&p]() {
     std::string s = "Song: ";
     int n = 0;
     for (int i = 0; i < FMD_SONG_LENGTH; i++) { const int v = p.Api()->songGet(i); if (v >= FMD_SONG_END) break; s += PatternName(v) + " "; n++; }
     if (!n) s += "empty - add patterns, then turn on Song mode to play them in order";
     return s;
   }, Txt(10.f, kTextDim, EAlign::Near)));
-  g->AttachControl(new ITextControl(IRECT(26, 950, 1326, 976), "Click a step to switch it on or off and select it (drag to paint, Alt-click to select only). Red = on; brightness = velocity; marks: ratchet, probability, blue dot = parameter lock.", Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new ITextControl(IRECT(26, 950, 1326, 976), "Click a step to turn it on/off and select it (drag to paint, Alt-click to only select). Brightness = velocity; marks show ratchet, probability, blue dot = lock.", Txt(10.f, kMuted, EAlign::Near)));
 
   // ---------------------------------------------------------------- patterns
   g->AttachControl(new Panel(IRECT(1348, 634, 1584, 986), kPanel, kBorder, 10.f, "PATTERNS"));
   g->AttachControl(new PatternBank(IRECT(1358, 664, 1574, 900), p));
-  g->AttachControl(new ITextControl(IRECT(1358, 900, 1574, 918), "Click = play next  -  red = playing", Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new ITextControl(IRECT(1358, 900, 1574, 920), "Click to queue; red = playing", Txt(10.f, kMuted, EAlign::Near)));
   g->AttachControl(new MenuButton(IRECT(1358, 924, 1464, 950), []() { return std::string("Copy to..."); },
     [](IPopupMenu& m) { for (int i = 0; i < kNumPatterns; i++) m.AddItem(PatternName(i).c_str()); },
     [&p](int dst, MenuButton*) { p.Engine().PostCmd(EngineHost::kCmdPatternCopy, p.EditPattern(), dst); }, 11.f));

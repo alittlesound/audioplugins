@@ -22,7 +22,7 @@ public:
   void Draw(IGraphics& g) override {
     g.FillRoundRect(mFill, mRECT, mRadius);
     g.DrawRoundRect(mBorder, mRECT, mRadius);
-    if (!mTitle.empty()) g.DrawText(Txt(mTitleSize, mTitleColor, EAlign::Near), mTitle.c_str(), IRECT(mRECT.L + 10, mRECT.T + 4, mRECT.R - 40, mRECT.T + 22));
+    if (!mTitle.empty()) g.DrawText(Txt(mTitleSize, mTitleColor, EAlign::Near), mTitle.c_str(), IRECT(mRECT.L + 10, mRECT.T + 4, mRECT.R - 40, mRECT.T + 26));
   }
   void SetTitle(const char* t) { mTitle = t; SetDirty(false); }
 private:
@@ -122,7 +122,7 @@ public:
   ArcKnob(const IRECT& r, int paramIdx, const char* label, bool bipolar = false, const IColor& accent = kRed)
   : IKnobControlBase(r, paramIdx), mLabel(label), mAccent(accent), mBipolar(bipolar) { mDblAsSingleClick = false; }
   void Draw(IGraphics& g) override {
-    const float d = std::min(mRECT.W(), mRECT.H() - 24.f);
+    const float d = std::min(mRECT.W() - 10.f, mRECT.H() - 32.f);
     const float cx = mRECT.MW(), cy = mRECT.T + d / 2 + 2, rad = d / 2 - 3;
     g.FillCircle(IColor(255, 27, 29, 33), cx, cy, rad);
     g.DrawArc(kBorder, cx, cy, rad, -135.f, 135.f, nullptr, 3.5f);
@@ -132,9 +132,9 @@ public:
     else if (v > 0.001) g.DrawArc(mAccent, cx, cy, rad, -135.f, va, nullptr, 3.5f);
     const float a = (float)((-135.0 + 270.0 * v) * M_PI / 180.0);
     g.DrawLine(kText, cx, cy, cx + std::sin(a) * (rad - 4), cy - std::cos(a) * (rad - 4), nullptr, 2.4f);
-    g.DrawText(Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L - 4, cy + rad + 3, mRECT.R + 4, cy + rad + 15));
+    g.DrawText(Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L, cy + rad + 4, mRECT.R, cy + rad + 19));
     WDL_String s; if (GetParam()) GetParam()->GetDisplay(s);
-    g.DrawText(Txt(9.f, kMuted), s.Get(), IRECT(mRECT.L - 4, cy + rad + 14, mRECT.R + 4, cy + rad + 25));
+    g.DrawText(Txt(9.f, kMuted), s.Get(), IRECT(mRECT.L, cy + rad + 18, mRECT.R, cy + rad + 33));
   }
   void OnMouseDblClick(float x, float y, const IMouseMod& mod) override { SetValueToDefault(); }
 private:
@@ -165,7 +165,7 @@ public:
     g.DrawRoundRect(mMouseIsOver ? kBorderHi : kBorder, box, 5.f);
     WDL_String s; if (GetParam()) GetParam()->GetDisplay(s);
     g.DrawText(Txt(10.f, kText), s.Get(), box.GetPadded(-3, 0, -3, 0));
-    if (!mLabel.empty()) g.DrawText(Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L - 4, box.B + 3, mRECT.R + 4, box.B + 15));
+    if (!mLabel.empty()) g.DrawText(Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L - 2, box.B + 2, mRECT.R + 2, box.B + 18));
   }
   void OnMouseDown(float x, float y, const IMouseMod& mod) override {
     const IParam* p = GetParam(); if (!p) return;
