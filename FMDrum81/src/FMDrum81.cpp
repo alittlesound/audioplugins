@@ -54,7 +54,7 @@ FMDrum81::FMDrum81(const InstanceInfo& info)
       bool named = false;
       for (int v = lo; v <= hi; v++) {
         char t[48]; a->paramTextFor(lxr, v, t, sizeof t);
-        texts.emplace_back(t);
+        texts.emplace_back(t[0] ? t : std::to_string(v)); // a few firmware lists are shorter than the range
         if (std::to_string(v) != t) named = true;
       }
       if (named) for (int v = lo; v <= hi; v++) GetParam(idx)->SetDisplayText(v, texts[(size_t)(v - lo)].c_str());
