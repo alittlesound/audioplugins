@@ -48,10 +48,16 @@ FMDrum81::FMDrum81(const InstanceInfo& info)
     if (a) { a->paramRange(lxr, &lo, &hi); cur = a->getParam(lxr); }
     GetParam(idx)->InitInt(kExposed[i].name, cur, lo, hi);
     if (a) {
+      // label values only when some value has a name; then label every value (Audio Units
+      // require a string for each value of an indexed parameter)
+      std::vector<std::string> texts;
+      bool named = false;
       for (int v = lo; v <= hi; v++) {
         char t[48]; a->paramTextFor(lxr, v, t, sizeof t);
-        if (std::to_string(v) != t) GetParam(idx)->SetDisplayText(v, t);
+        texts.emplace_back(t);
+        if (std::to_string(v) != t) named = true;
       }
+      if (named) for (int v = lo; v <= hi; v++) GetParam(idx)->SetDisplayText(v, texts[(size_t)(v - lo)].c_str());
     }
   }
 
