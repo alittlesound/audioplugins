@@ -30,7 +30,9 @@ def main():
     archs = a.arch or ([platform.machine()] if mac else [None])
     srcs = [l.strip() for l in open(os.path.join(ROOT, 'port', 'sources.txt')) if l.strip()]
     srcs += ['port/src/fmd_engine.c', 'port/src/fmd_ff.c', 'port/src/fmd_hw.c', 'port/src/fmd_stubs.c']
-    flags = ['-std=gnu11', '-DFMD_DESKTOP', a.opt, '-w', '-fno-strict-aliasing', '-fwrapv', '-fPIC',
+    # -fno-common: uninitialised globals must not become "common" symbols, which the linker merges
+    # across files - that would make all engine copies share one state
+    flags = ['-std=gnu11', '-DFMD_DESKTOP', a.opt, '-w', '-fno-strict-aliasing', '-fwrapv', '-fPIC', '-fno-common',
              '-fvisibility=hidden', '-I' + os.path.join(ROOT, 'port', 'include'), '-I' + os.path.join(ROOT, 'firmware', 'Inc')]
     if mac: flags += ['-mmacosx-version-min=' + os.environ.get('MACOSX_DEPLOYMENT_TARGET', '10.13')]
     os.makedirs(a.out, exist_ok=True)
@@ -53,11 +55,21 @@ def main():
             run([a.cc] + af + flags + [f'-DFMD_API_NAME=fmd_api_{k}', '-c', os.path.join(ROOT, 'port/src/fmd_api.c'), '-o', api_o])
             out = os.path.join(odir, f'fmd_engine_{k}.o')
             if mac:
-                # ld -r turns hidden (private extern) symbols into local ones by default
-                run(['ld', '-r', '-arch', arch, '-o', out, api_o] + objs)
+                # export only this copy's table; -d turns any remaining common symbols into definitions
+                run(['ld', '-r', '-d', '-arch', arch, '-exported_symbol', f'_fmd_api_{k}', '-o', out, api_o] + objs)
             else:
                 run(['ld', '-r', '-o', out, api_o] + objs)
                 run(['objcopy', '--localize-hidden', out])
+    # every copy must define exactly one global symbol, its table; anything else would be shared
+    for arch in archs:
+        for k in range(a.instances):
+            o = os.path.join(a.out, 'obj_' + (arch or 'host'), f'fmd_engine_{k}.o')
+            cmd = ['nm', '-gU', o] if mac else ['nm', '-g', '--defined-only', o]
+            syms = [l.split()[-1] for l in subprocess.run(cmd, capture_output=True, text=True).stdout.splitlines() if l.strip()]
+            expect = (f'_fmd_api_{k}' if mac else f'fmd_api_{k}')
+            if syms != [expect]:
+                sys.stderr.write(f'engine copy {k} ({arch}) exports {len(syms)} symbols, expected only {expect}: {syms[:10]}\n')
+                sys.exit(1)
     for k in range(a.instances):
         parts = [os.path.join(a.out, 'obj_' + (arch or 'host'), f'fmd_engine_{k}.o') for arch in archs]
         if mac and len(parts) > 1:
