@@ -300,6 +300,10 @@ void EngineHost::Process(T** outs, int nOutChans, int nFrames, const HostTime& t
     const float p = mApi->voicePeak(v);
     if (p > mVoicePeak[v].load(std::memory_order_relaxed)) mVoicePeak[v].store(p, std::memory_order_relaxed);
   }
+  for (int c = 0; c < 2; c++) {
+    const float p = mApi->masterPeak(c);
+    if (p > mMasterPeak[c].load(std::memory_order_relaxed)) mMasterPeak[c].store(p, std::memory_order_relaxed);
+  }
 
   for (int k = 0; k < FMD_NUM_TRACKS; k++) mPlayStep[k].store(mApi->seqPlayStep(k), std::memory_order_relaxed);
   mActivePattern = mApi->seqActivePattern();

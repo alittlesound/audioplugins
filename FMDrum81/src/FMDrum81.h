@@ -77,7 +77,7 @@ public:
   double mAmount = 0.5;  // randomize amount
   float mScale = 1.f;
   int mKitSlot = 0;
-  int mFxBus = 0;        // FX bus shown in the FX panel (0-3)
+  int mFxBus = 0;        // FX slot shown in the FX panel (0-3 = FX1-FX4, 4 = master)
 
   int EditPattern() const { return mEngine.ActivePattern(); }
   static int VoiceOfTrack(int t) { return t < 6 ? t : 5; }

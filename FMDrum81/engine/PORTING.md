@@ -45,14 +45,15 @@ and the plugin resamples to the host rate with a windowed-sinc filter.
 | `sequencer.c` | no step is played while the step index is -1 (just after a restart) | the hardware reads before the step array there |
 | `clockSync.c` | `fmd_sync_prefill()` primes the clock tempo estimate | shuffle and ratchet timing are right from the first clock |
 | `mixer.c` | hands each voice block to `port/src/fmd_fxbuses.c` first; runs the four buses instead of `FxBus_process()` | FMDrum81 additions: FX2-FX4, Send/Insert per bus, one send per voice, direct voice outputs. A voice set to FX1 in Insert mode produces bit-identical output to the firmware's bus (checked against the previous engine) |
-| `FxRamBuffer.c/.h` | `FX_BUFFER` points at the delay memory of the bus being processed | each of the four buses has its own delay memory |
+| `FxRamBuffer.c/.h` | `FX_BUFFER` points at the delay memory of the bus being processed | each of the four buses and the master effect has its own delay memory |
 | `MenuText.h` | the voice output list gains FX2, FX3, FX4 and Dir (FX is shown as FX1) | the extra destinations; hardware kits (values 0-6) load unchanged |
 | `menu.c`, `presetManager.c` | include a bridge file at the end | lets the plugin set parameters the way the knobs do and import/export single kit files, using the files' static functions |
 
 ## FMDrum81 parameters beyond the firmware's
 
 `port/include/fmd_xparams.h` numbers FX2-FX4 (the same 11 controls as FX1), the
-four bus modes, and the six voice sends from 320 on, after the firmware's own
+four bus modes, the six voice sends, the master effect and the master volume
+from 320 on, after the firmware's own
 parameters. They are saved with the project (state section `XPAR`), not in kits,
 and cannot be parameter-locked or morphed; FX1 keeps all of that.
 

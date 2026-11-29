@@ -3,7 +3,7 @@
 
 namespace fmd {
 constexpr int kLxrEndOfSound = 247;
-constexpr int kLxrNumParams = 369; // the firmware's 302 plus FMDrum81's own (fmd_xparams.h)
+constexpr int kLxrNumParams = 381; // the firmware's 302 plus FMDrum81's own (fmd_xparams.h)
 
 constexpr int PAR_OSC_WAVE_DRUM1 = 1;
 constexpr int PAR_OSC_WAVE_DRUM2 = 2;
@@ -342,15 +342,17 @@ constexpr int kMidiNote[7] = { PAR_MIDI_NOTE1, PAR_MIDI_NOTE2, PAR_MIDI_NOTE3, P
 constexpr int kMidiChan[7] = { PAR_MIDI_CHAN_1, PAR_MIDI_CHAN_2, PAR_MIDI_CHAN_3, PAR_MIDI_CHAN_4, PAR_MIDI_CHAN_5, PAR_MIDI_CHAN_6, PAR_MIDI_CHAN_7 };
 
 // FX buses: FX1 is the firmware's own bus; FX2-FX4, the modes and the sends are FMDrum81 additions
-constexpr int kNumBuses = 4;
-constexpr int kBusParams[4][11] = { { PAR_FX_TYPE, PAR_FX_ROUTING, PAR_FX_DRY_WET, PAR_FX_DIST_TYPE, PAR_FX_P1, PAR_FX_P2, PAR_FX_P3, PAR_FX_P4, PAR_FX_RATIO, PAR_FX_WAVE, PAR_FX_DELAY_TYPE }, { 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330 }, { 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341 }, { 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352 } };
+constexpr int kNumBuses = 4;      // FX1-FX4
+constexpr int kMasterSlot = 4;    // kBusParams[4]: the master insert effect
+constexpr int kBusParams[5][11] = { { PAR_FX_TYPE, PAR_FX_ROUTING, PAR_FX_DRY_WET, PAR_FX_DIST_TYPE, PAR_FX_P1, PAR_FX_P2, PAR_FX_P3, PAR_FX_P4, PAR_FX_RATIO, PAR_FX_WAVE, PAR_FX_DELAY_TYPE }, { 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330 }, { 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341 }, { 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352 }, { 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379 } };
+constexpr int kMasterVol = 380;
 constexpr int kBusMode[4] = { 353, 354, 355, 356 };
 constexpr int kSendLevel[6] = { 357, 358, 359, 360, 361, 362 };
 constexpr int kSendBus[6] = { 363, 364, 365, 366, 367, 368 };
 constexpr int kOutFx1 = 6, kOutDirect = 10; // voice output values beyond the firmware's St1-R2
 
 struct ExposedDef { int lxr; const char* name; };
-constexpr int kNumExposed = 301;
+constexpr int kNumExposed = 312;
 constexpr ExposedDef kExposed[kNumExposed] = {
   {PAR_COARSE1, "Drum1 Osc Coarse"},
   {PAR_FINE1, "Drum1 Osc Fine"},
@@ -653,5 +655,16 @@ constexpr ExposedDef kExposed[kNumExposed] = {
   {366, "Snare Send bus"},
   {367, "Cymbal Send bus"},
   {368, "HiHat Send bus"},
+  {369, "Master FX Type"},
+  {371, "Master FX Dry/wet"},
+  {372, "Master FX Dist type"},
+  {373, "Master FX Param 1"},
+  {374, "Master FX Param 2"},
+  {375, "Master FX Param 3"},
+  {376, "Master FX Param 4"},
+  {377, "Master FX Ratio"},
+  {378, "Master FX Wave"},
+  {379, "Master FX Delay type"},
+  {380, "Master volume"},
 };
 } // namespace fmd

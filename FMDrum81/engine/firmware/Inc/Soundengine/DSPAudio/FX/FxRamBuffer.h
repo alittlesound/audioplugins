@@ -28,8 +28,8 @@
  * before the index is masked again; on the STM32 that lands in neighbouring RAM. The desktop build
  * gives the buffer room for it instead. */
 #define FMD_FX_BUFFER_ALLOC 0xC100
-/* FMDrum81 has four FX buses, each with its own delay memory; FX_BUFFER is the one being processed */
-extern __fp16 fmd_fxRam[4][FMD_FX_BUFFER_ALLOC];
+/* FMDrum81 has four FX buses and a master effect, each with its own delay memory; FX_BUFFER is the one being processed */
+extern __fp16 fmd_fxRam[5][FMD_FX_BUFFER_ALLOC]; /* FX1-FX4 and the master effect */
 extern __fp16* fmd_fxRamCur;
 #define FX_BUFFER fmd_fxRamCur
 #else

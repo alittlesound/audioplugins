@@ -142,13 +142,15 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   // ---------------------------------------------------------------- voices (mixer)
   g->AttachControl(new Panel(IRECT(16, 74, 508, 622), kPanel, kBorder, 10.f, "VOICES"));
   g->AttachControl(new ITextControl(IRECT(260, 74, 498, 102), "click a voice to edit it", Txt(10.f, kMuted, EAlign::Far)));
-  const float sw = (472.f - 5 * 6.f) / 6.f;
+  // six voice strips, then the master strip after a small gap
+  constexpr float kStripGap = 4.f, kMasterW = 74.f;
+  const float sw = (472.f - kMasterW - 6.f - 5 * kStripGap) / 6.f;
   for (int v = 0; v < 6; v++) {
-    const float x0 = 26 + v * (sw + 6), x1 = x0 + sw, xm = (x0 + x1) / 2;
+    const float x0 = 26 + v * (sw + kStripGap), x1 = x0 + sw, xm = (x0 + x1) / 2;
     g->AttachControl(new Button(IRECT(x0, 104, x1, 590), "", [&p, v](IControl*) { p.mVoice = v; p.mTrack = v; }, nullptr));
     // selection outline drawn by a panel that follows mVoice
     g->AttachControl(new DynText(IRECT(x0, 108, x1, 128), [v]() { return std::to_string(v + 1); }, Txt(16.f, kRedText)));
-    g->AttachControl(new ITextControl(IRECT(x0 - 2, 128, x1 + 2, 152), kStripNames[v], Txt(11.f)));
+    g->AttachControl(new ITextControl(IRECT(x0 - 2, 128, x1 + 2, 152), kStripNames[v], Txt(9.f)));
     g->AttachControl(new ArcKnob(IRECT(xm - 24, 152, xm + 24, 222), p.ParamForLxr(kPan[v]), "Pan", true));
     g->AttachControl(new Fader(IRECT(xm - 17, 226, xm + 13, 398), p.ParamForLxr(kVolume[v])));
     g->AttachControl(new LevelMeter(IRECT(xm + 17, 228, xm + 23, 396), [&p, v]() { return p.Engine().TakeVoicePeak(v); }));
@@ -167,8 +169,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     g->AttachControl(new MenuBox(IRECT(x0 + 6, 448, x1 - 6, 472), p.ParamForLxr(kAudioOut[v]), nullptr));
     // send: level knob and which bus (FX1-FX4)
     g->AttachControl(new ITextControl(IRECT(x0, 510, x1, 526), "Send", Txt(9.f, kMuted)));
-    g->AttachControl(new ArcKnob(IRECT(xm - 35, 524, xm + 1, 590), p.ParamForLxr(kSendLevel[v]), ""));
-    g->AttachControl(new MenuBox(IRECT(xm + 3, 530, xm + 34, 556), p.ParamForLxr(kSendBus[v]), nullptr));
+    g->AttachControl(new ArcKnob(IRECT(xm - 31, 524, xm + 1, 590), p.ParamForLxr(kSendLevel[v]), ""));
+    g->AttachControl(new MenuBox(IRECT(xm + 1, 530, xm + 30, 556), p.ParamForLxr(kSendBus[v]), nullptr));
     auto* ds = new Button(IRECT(xm - 28, 480, xm - 1, 504), "", [&p, v](IControl*) { p.RandomizeVoice(v); }, nullptr, 12.f, Button::Icon::Dice, kRed);
     ds->SetTooltip("Randomize this voice's sound"); g->AttachControl(ds);
     auto* db = new Button(IRECT(xm + 1, 480, xm + 28, 504), "", [&p, v](IControl*) { p.RandomizeBeat(v); if (v == 5) p.RandomizeBeat(6); }, nullptr, 12.f, Button::Icon::Dice, kBlue);
@@ -178,11 +180,38 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   class SelOutline : public IControl {
   public:
     SelOutline(FMDrum81& p, float sw) : IControl(IRECT(16, 74, 508, 622)), mP(p), mSw(sw) { mIgnoreMouse = true; }
-    void Draw(IGraphics& g) override { const float x0 = 26 + mP.mVoice * (mSw + 6); g.DrawRoundRect(kRed, IRECT(x0, 104, x0 + mSw, 590), 8.f, nullptr, 1.5f); }
+    void Draw(IGraphics& g) override { const float x0 = 26 + mP.mVoice * (mSw + 4.f); g.DrawRoundRect(kRed, IRECT(x0, 104, x0 + mSw, 590), 8.f, nullptr, 1.5f); }
     bool IsDirty() override { if (mP.mVoice != mLast) { mLast = mP.mVoice; return true; } return false; }
   private: FMDrum81& mP; float mSw; int mLast = -1;
   };
   g->AttachControl(new SelOutline(p, sw));
+  {
+    // master strip: insert effect (opens the MST tab), fader and stereo meter for the main outputs
+    const float x0 = 498 - kMasterW, x1 = 498, xm = (x0 + x1) / 2;
+    g->AttachControl(new Panel(IRECT(x0, 104, x1, 590), IColor(255, 42, 35, 38), IColor(255, 107, 58, 55), 8.f));
+    g->AttachControl(new ITextControl(IRECT(x0, 108, x1, 128), "MST", Txt(14.f, kRedText)));
+    g->AttachControl(new ITextControl(IRECT(x0, 128, x1, 152), "Master", Txt(9.f)));
+    g->AttachControl(new ITextControl(IRECT(x0, 158, x1, 176), "Insert", Txt(9.f, kMuted)));
+    // a button whose label is the master effect's name (lit when an effect is on)
+    class InsertButton : public Button {
+    public:
+      InsertButton(const IRECT& r, FMDrum81& p) : Button(r, "", [&p](IControl*) { p.mFxBus = kMasterSlot; }, [&p]() { return p.Api()->getParam(kBusParams[kMasterSlot][0]) != 0; }, 10.f), mP(p) {}
+      std::string Name() const { char t[16]; mP.Api()->paramTextFor(PAR_FX_TYPE, mP.Api()->getParam(kBusParams[kMasterSlot][0]), t, sizeof t); return t; }
+      void Draw(IGraphics& g) override { mLabel = Name(); Button::Draw(g); }
+      bool IsDirty() override { return Name() != mLabel || Button::IsDirty(); }
+    private: FMDrum81& mP;
+    };
+    auto* ins = new InsertButton(IRECT(x0 + 6, 178, x1 - 6, 206), p);
+    ins->SetTooltip("The master effect: everything on the main outputs goes through it, then the master fader. Click to edit it in the FX panel (MST tab).");
+    g->AttachControl(ins);
+    g->AttachControl(new Fader(IRECT(xm - 22, 226, xm + 8, 398), p.ParamForLxr(kMasterVol)));
+    g->AttachControl(new LevelMeter(IRECT(xm + 12, 228, xm + 18, 396), [&p]() { return p.Engine().TakeMasterPeak(0); }));
+    g->AttachControl(new LevelMeter(IRECT(xm + 20, 228, xm + 26, 396), [&p]() { return p.Engine().TakeMasterPeak(1); }));
+    const int mv = p.ParamForLxr(kMasterVol);
+    g->AttachControl(new DynText(IRECT(x0 - 4, 400, x1 + 4, 418), [&p, mv]() { WDL_String s; p.GetParam(mv)->GetDisplay(s); return std::string(s.Get()); }, Txt(8.f, kTextDim)));
+    g->AttachControl(new ITextControl(IRECT(x0, 430, x1, 450), "main out", Txt(7.f, kMuted)));
+    g->AttachControl(new ITextControl(IRECT(x0, 448, x1, 468), "1-2 only", Txt(7.f, kMuted)));
+  }
   g->AttachControl(new ITextControl(IRECT(26, 594, 498, 614), "red dice = new sound   blue dice = new beat   M/S = mute / solo", Txt(10.f, kMuted, EAlign::Near)));
 
   // ---------------------------------------------------------------- voice editor
@@ -230,7 +259,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
         const bool sel = mP.mFxBus == mBus;
         g.FillRoundRect(sel ? kRed : (mMouseIsOver ? kBorder : kRaised), mRECT, 6.f);
         g.DrawRoundRect(sel ? kRed : kBorderHi, mRECT, 6.f);
-        char n[8]; snprintf(n, sizeof n, "FX%d", mBus + 1);
+        char n[8]; if (mBus == kMasterSlot) snprintf(n, sizeof n, "MST"); else snprintf(n, sizeof n, "FX%d", mBus + 1);
         g.DrawText(Txt(11.f, sel ? kBg : kText), n, IRECT(mRECT.L, mRECT.T + 2, mRECT.R, mRECT.MH() + 1));
         g.DrawText(Txt(8.f, sel ? kBg : kMuted), Type().c_str(), IRECT(mRECT.L, mRECT.MH() - 1, mRECT.R, mRECT.B - 2));
       }
@@ -238,7 +267,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
         char t[16]; const FmdApi* a = mP.Api(); if (!a) return "";
         const int v = a->getParam(kBusParams[mBus][0]);
         a->paramTextFor(kBusParams[0][0], v, t, sizeof t);
-        if (a->getParam(kBusMode[mBus])) { std::string s(t); return s + " send"; }
+        if (mBus < kNumBuses && a->getParam(kBusMode[mBus])) { std::string s(t); return s + " (s)"; }
         return t;
       }
       bool IsDirty() override { const std::string k = Type() + (mP.mFxBus == mBus ? "*" : ""); if (k != mLast) { mLast = k; return true; } return IControl::IsDirty(); }
@@ -247,16 +276,17 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       void OnMouseOut() override { IControl::OnMouseOut(); SetDirty(false); }
     private: FMDrum81& mP; int mBus; std::string mLast;
     };
-    for (int b = 0; b < kNumBuses; b++) g->AttachControl(new BusTab(IRECT(1306 + b * 67.f, 104, 1306 + b * 67.f + 64, 144), p, b));
+    for (int b = 0; b <= kMasterSlot; b++) g->AttachControl(new BusTab(IRECT(1306 + b * 54.f, 104, 1306 + b * 54.f + 52, 144), p, b));
     // mode
-    g->AttachControl(new ITextControl(IRECT(1306, 150, 1354, 176), "Mode", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new ITextControl(IRECT(1306, 150, 1354, 176), "Mode", Txt(10.f, kMuted, EAlign::Near)), kNoTag, "busmode");
+    g->AttachControl(new ITextControl(IRECT(1306, 150, 1574, 176), "Master insert, on the whole main mix", Txt(9.f, kMuted, EAlign::Near)), kNoTag, "mstnote");
     for (int m = 0; m < 2; m++) {
       auto* mb = new Button(IRECT(1356 + m * 110.f, 150, 1356 + m * 110.f + 108, 176), m ? "Insert" : "Send", [&p, m, setParamFromUI](IControl*) {
-        setParamFromUI(p.ParamForLxr(kBusMode[p.mFxBus]), m ? 0 : 1);
-      }, [&p, m]() { return (p.Api()->getParam(kBusMode[p.mFxBus]) != 0) == (m == 0); }, 11.f);
+        if (p.mFxBus < kNumBuses) setParamFromUI(p.ParamForLxr(kBusMode[p.mFxBus]), m ? 0 : 1);
+      }, [&p, m]() { return p.mFxBus < kNumBuses && (p.Api()->getParam(kBusMode[p.mFxBus]) != 0) == (m == 0); }, 11.f);
       mb->SetTooltip(m ? "Insert: voices whose Out is set to this bus go through it completely"
                        : "Send: voices feed this bus with their Send knob and stay dry on their own output; only the effect comes back");
-      g->AttachControl(mb);
+      g->AttachControl(mb, kNoTag, "busmode");
     }
     // effect type
     int lo, hi; a->paramRange(PAR_FX_TYPE, &lo, &hi);
@@ -270,7 +300,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       }, [&p, val, busVal]() { return busVal(p.mFxBus, 0) == val; }, 11.f));
     }
     // each bus's controls for each effect type; the Watcher shows one set
-    for (int b = 0; b < kNumBuses; b++) {
+    for (int b = 0; b <= kMasterSlot; b++) {
       for (int t = 0; t < (int)(sizeof kFx / sizeof kFx[0]); t++) {
         char group[16]; snprintf(group, sizeof group, "fx%d_%d", b, t);
         int n = 0;
@@ -278,7 +308,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
           const int lxr1 = kFx[t].ctrls[c].lxr;
           if (lxr1 == PAR_FX_TYPE) continue;
           int f = 0; while (f < 11 && kBusParams[0][f] != lxr1) f++;
-          if (f == 11) continue;
+          if (f == 11 || (b == kMasterSlot && f == 1)) continue; // the master effect always feeds the main outputs
           const float cx = 1306 + (n % 4) * 67.f, cy = 214 + (n / 4) * 92.f;
           const IRECT cell(cx, cy, cx + 64, cy + 74);
           const char* label = f == 1 ? "Out" : kFx[t].ctrls[c].label;
@@ -445,12 +475,14 @@ void BuildUI(IGraphics* g, FMDrum81& p)
 
   // show only the selected voice's editor and the selected bus's controls for its effect and mode
   g->AttachControl(new Watcher(g->GetBounds(), [g, &p, lastVoice = -1, lastKey = -1]() mutable {
-    const int bus = p.mFxBus, fxType = p.Api()->getParam(kBusParams[bus][0]), mode = p.Api()->getParam(kBusMode[bus]) ? 1 : 0;
+    const int bus = p.mFxBus, fxType = p.Api()->getParam(kBusParams[bus][0]), mode = (bus < kNumBuses && p.Api()->getParam(kBusMode[bus])) ? 1 : 0;
     const int key = bus * 100 + fxType * 10 + mode;
     if (p.mVoice == lastVoice && key == lastKey) return false;
     lastVoice = p.mVoice; lastKey = key;
     for (int v = 0; v < 6; v++) { char grp[16]; snprintf(grp, sizeof grp, "voice%d", v); g->ForControlInGroup(grp, [v, &p](IControl* c) { c->Hide(v != p.mVoice); }); }
-    for (int b = 0; b < kNumBuses; b++)
+    g->ForControlInGroup("busmode", [=](IControl* c) { c->Hide(bus == kMasterSlot); });
+    g->ForControlInGroup("mstnote", [=](IControl* c) { c->Hide(bus != kMasterSlot); });
+    for (int b = 0; b <= kMasterSlot; b++)
       for (int t = 0; t < (int)(sizeof kFx / sizeof kFx[0]); t++) {
         char grp[24]; snprintf(grp, sizeof grp, "fx%d_%d", b, t);
         g->ForControlInGroup(grp, [=](IControl* c) { c->Hide(b != bus || t != fxType); });

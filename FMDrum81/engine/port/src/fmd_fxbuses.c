@@ -14,7 +14,8 @@
 
 uint8_t mixer_checkOutJackAvailable(uint8_t dest);
 
-static FxBus g_extra[FMD_NUM_BUSES - 1];
+static FxBus g_extra[FMD_NUM_BUSES]; /* FX2-FX4, then the master effect */
+#define MASTER 4
 uint8_t fmd_xpar[FMD_XPAR_COUNT];
 static int16_t g_busIn[FMD_NUM_BUSES][OUTPUT_DMA_SIZE * 2];
 static int16_t g_direct[6][OUTPUT_DMA_SIZE * 2];
@@ -23,6 +24,13 @@ int fmd_mixVoice; /* set by the mixer before it hands a voice's block to the out
 
 static FxBus* bus(int b) { return b == 0 ? &fxBus : &g_extra[b - 1]; }
 static int busMode(int b) { return fmd_xpar[FMD_XPAR_BUS_MODE(b) - FMD_XPAR_BASE]; }
+static float g_masterGain = 1.f; /* current (smoothed) master gain */
+float fmd_masterPeak[2];
+static float masterTarget(void)
+{
+    const float v = fmd_xpar[FMD_XPAR_MASTER_VOL - FMD_XPAR_BASE] / (float)FMD_MASTER_VOL_DEFAULT;
+    return v * v * v; /* 60*log10(v) dB: 100 = 0 dB, 127 = +6.2 dB */
+}
 
 /* ---------------------------------------------------------------- parameters */
 static void updateParameter(FxBus* fb)
@@ -77,6 +85,7 @@ void fmd_fxbuses_setX(int paramNr, int value)
     if (i < 0 || i >= FMD_XPAR_COUNT) return;
     fmd_xpar[i] = (uint8_t)value;
     if (i < 3 * FMD_BUS_FIELDS) applyField(1 + i / FMD_BUS_FIELDS, i % FMD_BUS_FIELDS, value);
+    else if (paramNr >= FMD_XPAR_MASTER(0) && paramNr < FMD_XPAR_MASTER(FMD_BUS_FIELDS)) applyField(MASTER, paramNr - FMD_XPAR_MASTER(0), value);
 }
 int fmd_fxbuses_getX(int paramNr)
 {
@@ -86,12 +95,13 @@ int fmd_fxbuses_getX(int paramNr)
 void fmd_fxbuses_reapply(void)
 {
     for (int i = 0; i < 3 * FMD_BUS_FIELDS; i++) applyField(1 + i / FMD_BUS_FIELDS, i % FMD_BUS_FIELDS, fmd_xpar[i]);
+    for (int f = 0; f < FMD_BUS_FIELDS; f++) applyField(MASTER, f, fmd_xpar[FMD_XPAR_MASTER(f) - FMD_XPAR_BASE]);
 }
 
 void fmd_fxbuses_init(void)
 {
     memset(fmd_fxRam, 0, sizeof fmd_fxRam); /* no old delay echoes after a reset or a project load */
-    for (int b = 1; b < FMD_NUM_BUSES; b++) {
+    for (int b = 1; b <= MASTER; b++) {
         FxBus* fb = bus(b);
         memset(fb, 0, sizeof *fb);
         fb->fxType = FX_OFF;
@@ -106,6 +116,11 @@ void fmd_fxbuses_init(void)
     for (int b = 1; b < FMD_NUM_BUSES; b++)
         for (int f = FMD_BF_P1; f <= FMD_BF_P4; f++) fmd_xpar[(b - 1) * FMD_BUS_FIELDS + f] = 64;
     for (int v = 0; v < 6; v++) fmd_xpar[FMD_XPAR_SEND_BUS(v) - FMD_XPAR_BASE] = 0;
+    /* master: effect off, Dry/wet full (only matters once an effect is chosen), fader at 0 dB */
+    for (int f = FMD_BF_P1; f <= FMD_BF_P4; f++) fmd_xpar[FMD_XPAR_MASTER(f) - FMD_XPAR_BASE] = 64;
+    fmd_xpar[FMD_XPAR_MASTER(FMD_BF_DRY_WET) - FMD_XPAR_BASE] = 100;
+    fmd_xpar[FMD_XPAR_MASTER_VOL - FMD_XPAR_BASE] = FMD_MASTER_VOL_DEFAULT;
+    g_masterGain = 1.f;
     fmd_fxbuses_reapply();
 }
 
@@ -218,6 +233,29 @@ void fmd_fxbuses_process(int16_t* output, int16_t* output2)
                 output2[i] = sat16(output2[i] + (int32_t)(t2[i] * ret));
             }
         }
+    }
+    /* master channel on the main pair (output2 = DAC 1): insert effect, then the master fader */
+    {
+        FxBus* fb = bus(MASTER);
+        int16_t in[OUTPUT_DMA_SIZE * 2];
+        memcpy(in, output2, sizeof in);
+        memset(output2, 0, sizeof in);
+        fb->audioRouting = MIXER_ROUTING_DAC1_STEREO;
+        fmd_fxRamCur = fmd_fxRam[MASTER];
+        int16_t scratch[OUTPUT_DMA_SIZE * 2]; /* the other pair; the master effect never writes it */
+        processBus(fb, in, &scratch[0], &scratch[1], &output2[0], &output2[1], OUTPUT_DMA_SIZE, fb->dryWet);
+        const float target = masterTarget();
+        const float step = (target - g_masterGain) / OUTPUT_DMA_SIZE;
+        for (int i = 0; i < OUTPUT_DMA_SIZE; i++) {
+            g_masterGain += step;
+            for (int c = 0; c < 2; c++) {
+                const int32_t v = (int32_t)(output2[2 * i + c] * g_masterGain);
+                output2[2 * i + c] = sat16(v);
+                const float a = (float)(v < 0 ? -v : v) / 32768.f;
+                if (a > fmd_masterPeak[c]) fmd_masterPeak[c] = a > 1.f ? 1.f : a;
+            }
+        }
+        g_masterGain = target;
     }
     fmd_fxRamCur = fmd_fxRam[0];
 }

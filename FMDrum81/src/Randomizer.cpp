@@ -13,7 +13,8 @@ static bool Excluded(int lxr)
   for (int i = 0; i < 7; i++) if (lxr == kMidiChan[i] || lxr == kMidiNote[i]) return true;
   for (int i = 0; i < 6; i++) if (lxr == kAudioOut[i]) return true;
   if (lxr >= PAR_VOICE_LFO1 && lxr <= PAR_VOICE_LFO6) return true;
-  for (int b = 0; b < kNumBuses; b++) if (lxr == kBusParams[b][0] || lxr == kBusParams[b][1] || lxr == kBusMode[b]) return true;
+  for (int b = 0; b <= kMasterSlot; b++) if (lxr == kBusParams[b][0] || lxr == kBusParams[b][1] || (b < kNumBuses && lxr == kBusMode[b])) return true;
+  if (lxr == kMasterVol) return true;
   for (int v = 0; v < 6; v++) if (lxr == kSendBus[v]) return true;
   return false;
 }
@@ -62,7 +63,7 @@ ParamChanges Randomizer::AllVoices(const FmdApi& api, double amount)
 ParamChanges Randomizer::Fx(const FmdApi& api, int bus, double amount)
 {
   ParamChanges out;
-  if (bus < 0 || bus >= kNumBuses) return out;
+  if (bus < 0 || bus > kMasterSlot) return out;
   const int type = api.getParam(kBusParams[bus][0]);
   if (type >= 0 && type < (int)(sizeof kFx / sizeof kFx[0]))
     for (int i = 0; i < kFx[type].n; i++)

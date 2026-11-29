@@ -2,6 +2,7 @@
  * can set parameters to absolute values exactly the way the LXR-02's knobs do, and read the
  * menu's value names. Derived from menu_parseKnobValue() and limitPotValue().
  * SPDX-License-Identifier: GPL-3.0-only */
+#include <math.h>
 #include "fmd_params.h"
 #include "fmd_xparams.h"
 #include "fmd_fxbuses.h"
@@ -10,8 +11,9 @@
  * they copy; this gives that parameter, or -1 for the ones with no counterpart. */
 static int xparTwin(int paramNr)
 {
-    const int i = paramNr - FMD_XPAR_BASE;
-    if (i < 0 || i >= 3 * FMD_BUS_FIELDS) return -1;
+    int i = paramNr - FMD_XPAR_BASE;
+    if (paramNr >= FMD_XPAR_MASTER(0) && paramNr < FMD_XPAR_MASTER(FMD_BUS_FIELDS)) i = paramNr - FMD_XPAR_MASTER(0);
+    else if (i < 0 || i >= 3 * FMD_BUS_FIELDS) return -1;
     static const int twin[FMD_BUS_FIELDS] = { PAR_FX_TYPE, PAR_FX_ROUTING, PAR_FX_DRY_WET, PAR_FX_DIST_TYPE, PAR_FX_P1, PAR_FX_P2,
                                               PAR_FX_P3, PAR_FX_P4, PAR_FX_RATIO, PAR_FX_WAVE, PAR_FX_DELAY_TYPE };
     return twin[i % FMD_BUS_FIELDS];
@@ -21,7 +23,7 @@ static int isXpar(int paramNr) { return paramNr >= FMD_XPAR_BASE && paramNr < FM
 int fmd_param_count(void) { return NUM_PARAMS; }
 int fmd_param_dtype(int paramNr)
 {
-    if (isXpar(paramNr)) { const int t = xparTwin(paramNr); return t >= 0 ? (parameter_dtypes[t] & 0xFF) : (paramNr < FMD_XPAR_SEND_LEVEL(0) || paramNr >= FMD_XPAR_SEND_BUS(0) ? DTYPE_MENU : DTYPE_0B127); }
+    if (isXpar(paramNr)) { const int t = xparTwin(paramNr); return t >= 0 ? (parameter_dtypes[t] & 0xFF) : ((paramNr < FMD_XPAR_SEND_LEVEL(0) || (paramNr >= FMD_XPAR_SEND_BUS(0) && paramNr < FMD_XPAR_SEND_BUS(6))) ? DTYPE_MENU : DTYPE_0B127); }
     return (paramNr >= 0 && paramNr < NUM_PARAMS) ? (parameter_dtypes[paramNr] & 0xFF) : -1;
 }
 int fmd_param_menuId(int paramNr) { return parameter_dtypes[paramNr] >> 8; }
@@ -33,7 +35,7 @@ void fmd_param_range(int paramNr, int* lo, int* hi)
         const int t = xparTwin(paramNr);
         if (t >= 0) { fmd_param_range(t, lo, hi); return; }
         if (paramNr < FMD_XPAR_SEND_LEVEL(0)) *hi = 1;               /* bus mode: insert / send */
-        else if (paramNr >= FMD_XPAR_SEND_BUS(0)) *hi = FMD_NUM_BUSES - 1;
+        else if (paramNr >= FMD_XPAR_SEND_BUS(0) && paramNr < FMD_XPAR_SEND_BUS(6)) *hi = FMD_NUM_BUSES - 1;
         return;
     }
     switch (parameter_dtypes[paramNr] & 0xFF) {
@@ -63,7 +65,11 @@ void fmd_param_textFor(int paramNr, int value, char* out, int n)
         const int t = xparTwin(paramNr);
         if (t >= 0) { fmd_param_textFor(t, value, out, n); return; }
         if (paramNr < FMD_XPAR_SEND_LEVEL(0)) snprintf(out, (size_t)n, "%s", value ? "Send" : "Insert");
-        else if (paramNr >= FMD_XPAR_SEND_BUS(0)) snprintf(out, (size_t)n, "FX%d", value + 1);
+        else if (paramNr >= FMD_XPAR_SEND_BUS(0) && paramNr < FMD_XPAR_SEND_BUS(6)) snprintf(out, (size_t)n, "FX%d", value + 1);
+        else if (paramNr == FMD_XPAR_MASTER_VOL) {
+            if (value <= 0) snprintf(out, (size_t)n, "-inf dB");
+            else snprintf(out, (size_t)n, "%+.1f dB", 60.0 * log10(value / (double)FMD_MASTER_VOL_DEFAULT));
+        }
         else snprintf(out, (size_t)n, "%d", value);
         return;
     }

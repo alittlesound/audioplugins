@@ -145,8 +145,13 @@ def main():
     exposed += [(str(n), f'FX{b + 1} Mode') for b, n in enumerate(modes)]
     exposed += [(str(n), f'{VN[v]} Send') for v, n in enumerate(sl)]
     exposed += [(str(n), f'{VN[v]} Send bus') for v, n in enumerate(sb)]
+    mst = [base + 3 * F + 16 + f for f in range(F)]; mvol = base + 4 * F + 16
+    busRows.append('{ %s }' % ', '.join(map(str, mst)))
+    exposed += [(str(n), f'Master FX {fields[f]}') for f, n in enumerate(mst) if f != 1]  # its output is always main
+    exposed += [(str(mvol), 'Master volume')]
     L += ['// FX buses: FX1 is the firmware\'s own bus; FX2-FX4, the modes and the sends are FMDrum81 additions',
-          'constexpr int kNumBuses = 4;', 'constexpr int kBusParams[4][11] = { %s };' % ', '.join(busRows),
+          'constexpr int kNumBuses = 4;      // FX1-FX4', 'constexpr int kMasterSlot = 4;    // kBusParams[4]: the master insert effect',
+          'constexpr int kBusParams[5][11] = { %s };' % ', '.join(busRows), f'constexpr int kMasterVol = {mvol};',
           'constexpr int kBusMode[4] = { %s };' % ', '.join(map(str, modes)),
           'constexpr int kSendLevel[6] = { %s };' % ', '.join(map(str, sl)),
           'constexpr int kSendBus[6] = { %s };' % ', '.join(map(str, sb)),

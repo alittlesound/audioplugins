@@ -7,7 +7,7 @@
 #ifndef FMD_XPARAMS_H
 #define FMD_XPARAMS_H
 
-#define FMD_NUM_BUSES 4
+#define FMD_NUM_BUSES 4  /* FX1-FX4; the master effect is a fifth instance (index 4) */
 #define FMD_BUS_FIELDS 11 /* same order as the firmware's PAR_FX_TYPE .. PAR_FX_DELAY_TYPE, without reverb type */
 
 /* fields of one bus */
@@ -23,7 +23,11 @@ enum {
 #define FMD_XPAR_BUS_MODE(b) (FMD_XPAR_BASE + 3 * FMD_BUS_FIELDS + (b))      /* b 0..3: 0 insert, 1 send */
 #define FMD_XPAR_SEND_LEVEL(v) (FMD_XPAR_BASE + 3 * FMD_BUS_FIELDS + 4 + (v)) /* v 0..5: 0..127 */
 #define FMD_XPAR_SEND_BUS(v) (FMD_XPAR_BASE + 3 * FMD_BUS_FIELDS + 10 + (v))  /* v 0..5: 0..3 = FX1..FX4 */
-#define FMD_XPAR_COUNT (3 * FMD_BUS_FIELDS + 16)
+/* master channel: an insert-only effect on the main outputs (same fields; routing unused), then the master fader */
+#define FMD_XPAR_MASTER(f) (FMD_XPAR_BASE + 3 * FMD_BUS_FIELDS + 16 + (f))
+#define FMD_XPAR_MASTER_VOL (FMD_XPAR_BASE + 4 * FMD_BUS_FIELDS + 16) /* 0..127, 100 = 0 dB */
+#define FMD_MASTER_VOL_DEFAULT 100
+#define FMD_XPAR_COUNT (4 * FMD_BUS_FIELDS + 17)
 #define FMD_XPAR_END (FMD_XPAR_BASE + FMD_XPAR_COUNT)
 
 /* voice outputs: the firmware's 0-5 (St1, St2, L1, R1, L2, R2), then */

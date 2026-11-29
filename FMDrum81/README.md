@@ -18,6 +18,9 @@ FMDrum81 is not made or endorsed by Erica Synths (see [NOTICE.md](NOTICE.md)).
   distortion, ring modulator, compressor or delay on each, used as an insert
   (voices whose Out is set to the bus go through it) or a send (each voice has a
   Send level and bus, and the bus returns only the effect).
+- **Master channel**: an insert-only effect (any of the four) on the whole main
+  mix, then a master fader with a stereo meter. Direct voice outputs and Aux are
+  not affected.
 - **Sequencer**: 7 tracks x 64 steps x 64 patterns, all 64 steps visible. Per step:
   velocity, note, probability, ratchet (x2-x8), micro-timing shift and two
   parameter locks. Per track: length, Euclidean generator, rotation. Shuffle,

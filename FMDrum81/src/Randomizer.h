@@ -18,7 +18,7 @@ public:
   ParamChanges Group(const FmdApi& api, int voice, int group, double amount);
   ParamChanges Voice(const FmdApi& api, int voice, double amount);
   ParamChanges AllVoices(const FmdApi& api, double amount);
-  ParamChanges Fx(const FmdApi& api, int bus /* 0-3 = FX1-FX4 */, double amount);
+  ParamChanges Fx(const FmdApi& api, int bus /* 0-3 = FX1-FX4, 4 = master */, double amount);
 
   // a new beat for one sequencer track (0-6) of `pattern`; amount scales density and variation
   std::vector<FmdStep> Beat(const FmdApi& api, int pattern, int track, double amount);
