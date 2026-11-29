@@ -192,6 +192,32 @@ private:
   std::string mLabel; IPopupMenu mMenu;
 };
 
+// Peak meter: -48 dB to 0 dB, falls back smoothly, red above -6 dB.
+class LevelMeter : public IControl {
+public:
+  LevelMeter(const IRECT& r, std::function<float()> takePeak) : IControl(r), mTake(std::move(takePeak)) { mIgnoreMouse = true; }
+  void Draw(IGraphics& g) override {
+    g.FillRoundRect(kWell, mRECT, 2.f);
+    const float h = mRECT.H() - 4, y0 = mRECT.B - 2;
+    const float top = y0 - h * mLevel;
+    const float hot = y0 - h * (42.f / 48.f);
+    if (mLevel > 0.f) {
+      g.FillRect(IColor(255, 190, 186, 178), IRECT(mRECT.L + 1, std::max(top, hot), mRECT.R - 1, y0));
+      if (top < hot) g.FillRect(kRed, IRECT(mRECT.L + 1, top, mRECT.R - 1, hot));
+    }
+  }
+  bool IsDirty() override {
+    const float p = mTake ? mTake() : 0.f;
+    const float db = p > 1e-6f ? 20.f * std::log10(p) : -100.f;
+    const float target = std::max(0.f, std::min(1.f, (db + 48.f) / 48.f));
+    const float next = std::max(target, mLevel - 0.04f);
+    if (std::fabs(next - mLevel) < 0.002f) return false;
+    mLevel = next; return true;
+  }
+private:
+  std::function<float()> mTake; float mLevel = 0.f;
+};
+
 // Vertical fader bound to a parameter.
 class Fader : public ISliderControlBase {
 public:

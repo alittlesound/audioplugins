@@ -1,3 +1,4 @@
+/* MODIFIED for FMDrum81 by alittlesound, 2026-11-29: desktop-port changes marked FMD_DESKTOP; see engine/PORTING.md. */
 /*
  * mixer.c
  *
@@ -57,9 +58,16 @@ void mixer_init()
 	FxBus_init();
 }
 //-----------------------------------------------------------------------
+#ifdef FMD_DESKTOP
+/* FMDrum81: per-voice peak level for the plugin's meters (read and cleared by the plugin) */
+uint16_t fmd_voicePeak[6];
+#endif
 IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 {
 	uint8_t i;
+#ifdef FMD_DESKTOP
+	for(i=0;i<OUTPUT_DMA_SIZE;i++) { const int v = buffer[i] < 0 ? -buffer[i] : buffer[i]; if(v > fmd_voicePeak[voiceNr]) fmd_voicePeak[voiceNr] = (uint16_t)v; }
+#endif
 	float phaseInc = mixer_decimation_rate[voiceNr]*mixer_decimation_rate[6];
 	for(i=0;i<OUTPUT_DMA_SIZE;i++)
 	{

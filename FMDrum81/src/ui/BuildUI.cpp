@@ -98,11 +98,11 @@ void BuildUI(IGraphics* g, FMDrum81& p)
 
   // pattern selector
   g->AttachControl(new ITextControl(IRECT(456, 14, 520, 62), "PATTERN", Txt(10.f, kMuted, EAlign::Far)));
-  g->AttachControl(new Button(IRECT(526, 24, 552, 52), "<", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, (p.EditPattern() + 63) % 64); }));
+  g->AttachControl(new Button(IRECT(526, 24, 552, 52), "<", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, (p.EditPattern() + kNumPatterns - 1) % kNumPatterns); }));
   g->AttachControl(new MenuButton(IRECT(554, 24, 628, 52), [&p]() { return PatternName(p.EditPattern()); },
-    [&p](IPopupMenu& m) { for (int i = 0; i < 64; i++) { auto* it = m.AddItem(PatternName(i).c_str()); if (i == p.EditPattern()) it->SetChecked(true); } },
+    [&p](IPopupMenu& m) { for (int i = 0; i < kNumPatterns; i++) { auto* it = m.AddItem(PatternName(i).c_str()); if (i == p.EditPattern()) it->SetChecked(true); } },
     [&p](int i, MenuButton*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, i); }));
-  g->AttachControl(new Button(IRECT(630, 24, 656, 52), ">", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, (p.EditPattern() + 1) % 64); }));
+  g->AttachControl(new Button(IRECT(630, 24, 656, 52), ">", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, (p.EditPattern() + 1) % kNumPatterns); }));
 
   // run with DAW
   g->AttachControl(new ITextControl(IRECT(690, 14, 808, 62), "RUN WITH DAW", Txt(10.f, kMuted, EAlign::Far)));
@@ -146,7 +146,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     g->AttachControl(new DynText(IRECT(x0, 108, x1, 128), [v]() { return std::to_string(v + 1); }, Txt(16.f, kRedText)));
     g->AttachControl(new ITextControl(IRECT(x0, 128, x1, 152), kVoiceNames[v], Txt(11.f)));
     g->AttachControl(new ArcKnob(IRECT(xm - 20, 156, xm + 20, 216), p.ParamForLxr(kPan[v]), "Pan", true));
-    g->AttachControl(new Fader(IRECT(xm - 15, 224, xm + 15, 400), p.ParamForLxr(kVolume[v])));
+    g->AttachControl(new Fader(IRECT(xm - 17, 224, xm + 13, 400), p.ParamForLxr(kVolume[v])));
+    g->AttachControl(new LevelMeter(IRECT(xm + 17, 226, xm + 23, 398), [&p, v]() { return p.Engine().TakeVoicePeak(v); }));
     const int volIdx = p.ParamForLxr(kVolume[v]);
     g->AttachControl(new DynText(IRECT(x0, 402, x1, 416), [&p, volIdx]() { WDL_String s; p.GetParam(volIdx)->GetDisplay(s); return std::string(s.Get()); }, Txt(10.f, kTextDim)));
     // mute: the voice's sequencer track(s); solo: mute every other track
@@ -363,7 +364,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->AttachControl(new PatternBank(IRECT(1358, 664, 1574, 900), p));
   g->AttachControl(new ITextControl(IRECT(1358, 900, 1574, 918), "Click = play next  -  red = playing", Txt(10.f, kMuted, EAlign::Near)));
   g->AttachControl(new MenuButton(IRECT(1358, 924, 1464, 950), []() { return std::string("Copy to..."); },
-    [](IPopupMenu& m) { for (int i = 0; i < 64; i++) m.AddItem(PatternName(i).c_str()); },
+    [](IPopupMenu& m) { for (int i = 0; i < kNumPatterns; i++) m.AddItem(PatternName(i).c_str()); },
     [&p](int dst, MenuButton*) { p.Engine().PostCmd(EngineHost::kCmdPatternCopy, p.EditPattern(), dst); }, 11.f));
   g->AttachControl(new Button(IRECT(1470, 924, 1574, 950), "Clear pattern", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdPatternClear, p.EditPattern()); }, nullptr, 11.f));
 

@@ -102,6 +102,8 @@ typedef struct FmdApi {
   /* LXR-02 SD-card files (kits .SND, patterns .PAT) in the data folder */
   int (*fileImportKit)(const char* path, int slot);
   int (*fileExportKit)(const char* path, int slot);
+  /* peak level of a voice (0-1) since the last call */
+  float (*voicePeak)(int voice);
 } FmdApi;
 
 #ifdef __cplusplus

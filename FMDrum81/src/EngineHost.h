@@ -68,6 +68,8 @@ public:
   int PendingPattern() const { return mPendingPattern.load(std::memory_order_relaxed); }
   bool SeqRunning() const { return mSeqRunning.load(std::memory_order_relaxed); }
   uint32_t VoiceHits() const { return mVoiceHits.load(std::memory_order_relaxed); }
+  // peak level of a voice since the UI last asked (0-1)
+  float TakeVoicePeak(int v) { return mVoicePeak[v].exchange(0.f, std::memory_order_relaxed); }
 
 private:
   enum EvType : uint8_t { kEvMidi, kEvClock, kEvClockLate, kEvLocate, kEvRun, kEvStop, kEvExtSync, kEvTempo, kEvParam, kEvTrigger, kEvCmd };
@@ -111,6 +113,7 @@ private:
   std::atomic<int> mActivePattern{0}, mPendingPattern{0};
   std::atomic<bool> mSeqRunning{false};
   std::atomic<uint32_t> mVoiceHits{0};
+  std::atomic<float> mVoicePeak[FMD_NUM_VOICES] = {};
   std::vector<std::tuple<double, uint8_t, uint8_t, uint8_t>> mMidiOut; // engine time, bytes
 };
 

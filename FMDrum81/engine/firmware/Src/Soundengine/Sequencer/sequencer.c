@@ -686,8 +686,12 @@ IN_ITCM_RAM void seq_setPendingPatternActive()
 			seq_activateTmpPattern();
 		}
 		*/
+#ifndef FMD_DESKTOP
 		//copy current backup to current slot (discarding unsaved changes)
 		seq_copyBackupBufferToPattern(seq_activePattern);
+#endif
+		/* FMDrum81: edits are kept when switching patterns (they are saved with the DAW project);
+		 * the hardware discards anything not saved to the SD card */
 		//copy pending pattern to backup buffer
 		seq_copyPatternToBackupBuffer(seq_pendingPattern);
 

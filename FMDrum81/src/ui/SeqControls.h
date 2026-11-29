@@ -6,35 +6,48 @@
 
 namespace fmd { namespace ui {
 
-inline std::string PatternName(int p) { char b[8]; snprintf(b, sizeof b, "%c%02d", 'A' + p / 8, p % 8 + 1); return b; }
+// FMDrum81 shows 16 of the firmware's 64 pattern slots
+constexpr int kNumPatterns = 16;
+inline std::string PatternName(int p) { char b[8]; snprintf(b, sizeof b, "%02d", p + 1); return b; }
 
-// All 64 steps of all 7 tracks. Click toggles a step and selects it; drag paints along the row;
+// The steps of all 7 tracks, as many columns as the pattern's longest track (1-64), so a 16-step
+// pattern shows 16 wide steps. Click toggles a step and selects it; drag paints along the row;
 // Alt/Option-click only selects.
 class StepGrid : public IControl {
 public:
-  static constexpr float kW = 15.f, kGap = 2.f, kBarGap = 4.f, kRowH = 24.f, kRowGap = 3.f;
+  static constexpr float kGap = 2.f, kBarGap = 6.f, kRowH = 24.f, kRowGap = 3.f;
   StepGrid(const IRECT& r, FMDrum81& p) : IControl(r), mP(p) {}
-  static float Width() { return 64 * kW + 63 * kGap + 3 * kBarGap; }
-  IRECT Cell(int t, int s) const {
-    const float x = mRECT.L + s * (kW + kGap) + (s / 16) * kBarGap;
+  static float Width() { return 64 * 15.f + 63 * kGap + 3 * 4.f; }
+  int Columns() const {
+    const FmdApi* a = mP.Api(); if (!a) return 16;
+    int n = 1; const int pat = mP.EditPattern();
+    for (int t = 0; t < FMD_NUM_TRACKS; t++) n = std::max(n, a->trackLength(pat, t));
+    return n;
+  }
+  IRECT Cell(int t, int s, int n) const {
+    const int bars = (n + 15) / 16;
+    const float cw = (mRECT.W() - (n - 1) * kGap - (bars - 1) * kBarGap) / n;
+    const float x = mRECT.L + s * (cw + kGap) + (s / 16) * kBarGap;
     const float y = mRECT.T + t * (kRowH + kRowGap);
-    return IRECT(x, y, x + kW, y + kRowH - 2);
+    return IRECT(x, y, x + cw, y + kRowH - 2);
   }
   bool Hit(float x, float y, int& t, int& s) const {
     t = (int)((y - mRECT.T) / (kRowH + kRowGap));
     if (t < 0 || t >= FMD_NUM_TRACKS) return false;
-    for (int k = 0; k < 64; k++) { const IRECT c = Cell(t, k); if (x >= c.L - 1 && x <= c.R + 1) { s = k; return true; } }
+    const int n = Columns();
+    for (int k = 0; k < n; k++) { const IRECT c = Cell(t, k, n); if (x >= c.L - kGap && x <= c.R + kGap) { s = k; return true; } }
     return false;
   }
   void Draw(IGraphics& g) override {
     const FmdApi* a = mP.Api(); if (!a) return;
     const int pat = mP.EditPattern();
+    const int n = Columns();
     for (int t = 0; t < FMD_NUM_TRACKS; t++) {
       const int len = a->trackLength(pat, t);
       const int play = mP.Engine().PlayStep(t);
       const bool muted = a->seqIsMuted(t);
-      for (int s = 0; s < 64; s++) {
-        const IRECT c = Cell(t, s);
+      for (int s = 0; s < n; s++) {
+        const IRECT c = Cell(t, s, n);
         FmdStep st; a->stepGet(pat, t, s, &st);
         IColor col = s >= len ? kStepOut : ((s / 4) % 2 == 0 ? kStepOff : kStepOffAlt);
         if (st.on && s < len) {
@@ -78,33 +91,33 @@ private:
   FMDrum81& mP; int mPaintTrack = -1, mLastPaint = -1; bool mPaintOn = true;
 };
 
-// 64 patterns: click queues the next pattern (or switches at once when stopped).
+// 16 patterns: click queues the next pattern (or switches at once when stopped).
 class PatternBank : public IControl {
 public:
   PatternBank(const IRECT& r, FMDrum81& p) : IControl(r), mP(p) {}
-  IRECT Cell(int i) const { return mRECT.GetGridCell(i / 8, i % 8, 8, 8).GetPadded(-1.5f); }
+  IRECT Cell(int i) const { return mRECT.GetGridCell(i / 4, i % 4, 4, 4).GetPadded(-3.f); }
   void Draw(IGraphics& g) override {
     const FmdApi* a = mP.Api(); if (!a) return;
     if (++mFrame % 15 == 1) Scan(*a);
     const int act = mP.Engine().ActivePattern(), pend = mP.Engine().PendingPattern();
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < kNumPatterns; i++) {
       const IRECT c = Cell(i);
       IColor fill = mUsed[i] ? IColor(255, 58, 62, 71) : IColor(255, 26, 27, 31);
       IColor txt = mUsed[i] ? kText : kMuted;
       if (i == act) { fill = kRed; txt = kBg; }
-      g.FillRoundRect(fill, c, 3.f);
-      if (i == pend && pend != act) g.DrawDottedRect(kRed, c, nullptr, 1.5f, 3.f);
-      else g.DrawRoundRect(i == act ? kRed : IColor(255, 47, 50, 58), c, 3.f);
-      g.DrawText(Txt(9.f, txt), PatternName(i).c_str(), c);
+      g.FillRoundRect(fill, c, 6.f);
+      if (i == pend && pend != act) g.DrawDottedRect(kRed, c, nullptr, 2.f, 4.f);
+      else g.DrawRoundRect(i == act ? kRed : IColor(255, 47, 50, 58), c, 6.f);
+      g.DrawText(Txt(14.f, txt), PatternName(i).c_str(), c);
     }
   }
   bool IsDirty() override { return true; }
   void OnMouseDown(float x, float y, const IMouseMod& mod) override {
-    for (int i = 0; i < 64; i++) if (Cell(i).Contains(x, y)) { mP.Engine().PostCmd(EngineHost::kCmdNextPattern, i); return; }
+    for (int i = 0; i < kNumPatterns; i++) if (Cell(i).Contains(x, y)) { mP.Engine().PostCmd(EngineHost::kCmdNextPattern, i); return; }
   }
 private:
   void Scan(const FmdApi& a) {
-    for (int p = 0; p < 64; p++) {
+    for (int p = 0; p < kNumPatterns; p++) {
       bool used = false;
       for (int t = 0; t < FMD_NUM_TRACKS && !used; t++) for (int s = 0; s < 64 && !used; s++) { FmdStep st; a.stepGet(p, t, s, &st); used = st.on; }
       mUsed[p] = used;

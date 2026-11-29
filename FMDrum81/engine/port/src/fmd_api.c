@@ -52,6 +52,10 @@ static void api_init(const char* dataFolder)
      * (the LXR-02 default has every voice on note 48) */
     static const uint8_t notes[7] = { 36, 45, 48, 38, 49, 42, 46 };
     for (int v = 0; v < 7; v++) fmd_setParameter(PAR_MIDI_NOTE1 + v, notes[v]);
+    /* keep the current kit when the pattern changes (the hardware default loads each pattern's kit,
+     * which would undo sound edits in a DAW project) */
+    fmd_setParameter(PAR_PATTERN_MODE, 0);
+    seq_copyPatternToBackupBuffer(0); /* as the hardware does at boot */
 }
 static void api_midiIn(uint8_t s, uint8_t d1, uint8_t d2)
 {
@@ -239,9 +243,16 @@ static int api_stateLoad(const uint8_t* buf, int size)
     preset_sendDrumsetParametersImmediate();
     seq_setShuffle(activeParameters[PAR_SHUFFLE] / 127.f);
     seq_setRollRate(activeParameters[PAR_ROLL]);
+    fmd_setParameter(PAR_PATTERN_MODE, 0); /* keep the kit on pattern changes (see api_init) */
     return 1;
 }
 
+extern uint16_t fmd_voicePeak[6];
+static float api_voicePeak(int v)
+{
+    if (v < 0 || v > 5) return 0.f;
+    const float p = fmd_voicePeak[v] / 32768.f; fmd_voicePeak[v] = 0; return p;
+}
 static int api_importKit(const char* path, int slot) { return fmd_fileImportKit(path, slot, g_dataRoot); }
 static int api_exportKit(const char* path, int slot) { return fmd_fileExportKit(path, slot, g_dataRoot); }
 
@@ -259,4 +270,5 @@ __attribute__((visibility("default"))) const FmdApi FMD_API_NAME = {
     api_songGet, api_songSet, api_songSetEnabled, api_songIsEnabled,
     api_stateSize, api_stateSave, api_stateLoad,
     api_importKit, api_exportKit,
+    api_voicePeak,
 };
