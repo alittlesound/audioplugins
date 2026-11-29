@@ -3,7 +3,7 @@
 
 namespace fmd {
 constexpr int kLxrEndOfSound = 247;
-constexpr int kLxrNumParams = 302;
+constexpr int kLxrNumParams = 369; // the firmware's 302 plus FMDrum81's own (fmd_xparams.h)
 
 constexpr int PAR_OSC_WAVE_DRUM1 = 1;
 constexpr int PAR_OSC_WAVE_DRUM2 = 2;
@@ -341,8 +341,16 @@ constexpr int kAudioOut[6] = { PAR_AUDIO_OUT1, PAR_AUDIO_OUT2, PAR_AUDIO_OUT3, P
 constexpr int kMidiNote[7] = { PAR_MIDI_NOTE1, PAR_MIDI_NOTE2, PAR_MIDI_NOTE3, PAR_MIDI_NOTE4, PAR_MIDI_NOTE5, PAR_MIDI_NOTE6, PAR_MIDI_NOTE7 };
 constexpr int kMidiChan[7] = { PAR_MIDI_CHAN_1, PAR_MIDI_CHAN_2, PAR_MIDI_CHAN_3, PAR_MIDI_CHAN_4, PAR_MIDI_CHAN_5, PAR_MIDI_CHAN_6, PAR_MIDI_CHAN_7 };
 
+// FX buses: FX1 is the firmware's own bus; FX2-FX4, the modes and the sends are FMDrum81 additions
+constexpr int kNumBuses = 4;
+constexpr int kBusParams[4][11] = { { PAR_FX_TYPE, PAR_FX_ROUTING, PAR_FX_DRY_WET, PAR_FX_DIST_TYPE, PAR_FX_P1, PAR_FX_P2, PAR_FX_P3, PAR_FX_P4, PAR_FX_RATIO, PAR_FX_WAVE, PAR_FX_DELAY_TYPE }, { 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330 }, { 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341 }, { 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352 } };
+constexpr int kBusMode[4] = { 353, 354, 355, 356 };
+constexpr int kSendLevel[6] = { 357, 358, 359, 360, 361, 362 };
+constexpr int kSendBus[6] = { 363, 364, 365, 366, 367, 368 };
+constexpr int kOutFx1 = 6, kOutDirect = 10; // voice output values beyond the firmware's St1-R2
+
 struct ExposedDef { int lxr; const char* name; };
-constexpr int kNumExposed = 252;
+constexpr int kNumExposed = 301;
 constexpr ExposedDef kExposed[kNumExposed] = {
   {PAR_COARSE1, "Drum1 Osc Coarse"},
   {PAR_FINE1, "Drum1 Osc Fine"},
@@ -596,5 +604,54 @@ constexpr ExposedDef kExposed[kNumExposed] = {
   {PAR_VOICE_DECIMATION_ALL, "Bit rate all"},
   {PAR_MORPH, "Morph"},
   {PAR_MORPH_KIT_DEST, "Morph target kit"},
+  {320, "FX2 Type"},
+  {321, "FX2 Out"},
+  {322, "FX2 Dry/wet"},
+  {323, "FX2 Dist type"},
+  {324, "FX2 Param 1"},
+  {325, "FX2 Param 2"},
+  {326, "FX2 Param 3"},
+  {327, "FX2 Param 4"},
+  {328, "FX2 Ratio"},
+  {329, "FX2 Wave"},
+  {330, "FX2 Delay type"},
+  {331, "FX3 Type"},
+  {332, "FX3 Out"},
+  {333, "FX3 Dry/wet"},
+  {334, "FX3 Dist type"},
+  {335, "FX3 Param 1"},
+  {336, "FX3 Param 2"},
+  {337, "FX3 Param 3"},
+  {338, "FX3 Param 4"},
+  {339, "FX3 Ratio"},
+  {340, "FX3 Wave"},
+  {341, "FX3 Delay type"},
+  {342, "FX4 Type"},
+  {343, "FX4 Out"},
+  {344, "FX4 Dry/wet"},
+  {345, "FX4 Dist type"},
+  {346, "FX4 Param 1"},
+  {347, "FX4 Param 2"},
+  {348, "FX4 Param 3"},
+  {349, "FX4 Param 4"},
+  {350, "FX4 Ratio"},
+  {351, "FX4 Wave"},
+  {352, "FX4 Delay type"},
+  {353, "FX1 Mode"},
+  {354, "FX2 Mode"},
+  {355, "FX3 Mode"},
+  {356, "FX4 Mode"},
+  {357, "Drum1 Send"},
+  {358, "Drum2 Send"},
+  {359, "Drum3 Send"},
+  {360, "Snare Send"},
+  {361, "Cymbal Send"},
+  {362, "HiHat Send"},
+  {363, "Drum1 Send bus"},
+  {364, "Drum2 Send bus"},
+  {365, "Drum3 Send bus"},
+  {366, "Snare Send bus"},
+  {367, "Cymbal Send bus"},
+  {368, "HiHat Send bus"},
 };
 } // namespace fmd

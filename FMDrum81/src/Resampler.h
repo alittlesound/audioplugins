@@ -61,7 +61,7 @@ public:
   }
 private:
   std::vector<float> mTable;
-  float mRing[4][kRing] = {};
+  float mRing[16][kRing] = {};
   long long mWritten = 0;
 };
 

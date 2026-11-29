@@ -162,6 +162,10 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       for (int t = 0; t < 7; t++) p.Engine().PostCmd(EngineHost::kCmdMute, t, soloed ? 0 : (FMDrum81::VoiceOfTrack(t) != v));
     }, [&p, v]() { if (p.Api()->seqIsMuted(v)) return false; for (int t = 0; t < 7; t++) if (FMDrum81::VoiceOfTrack(t) != v && !p.Api()->seqIsMuted(t)) return false; return true; }, 11.f));
     g->AttachControl(new MenuBox(IRECT(x0 + 6, 448, x1 - 6, 472), p.ParamForLxr(kAudioOut[v]), nullptr));
+    // send: level knob and which bus (FX1-FX4)
+    g->AttachControl(new ITextControl(IRECT(x0, 510, x1, 526), "Send", Txt(9.f, kMuted)));
+    g->AttachControl(new ArcKnob(IRECT(xm - 35, 524, xm + 1, 590), p.ParamForLxr(kSendLevel[v]), ""));
+    g->AttachControl(new MenuBox(IRECT(xm + 3, 530, xm + 34, 556), p.ParamForLxr(kSendBus[v]), nullptr));
     auto* ds = new Button(IRECT(xm - 28, 480, xm - 1, 504), "", [&p, v](IControl*) { p.RandomizeVoice(v); }, nullptr, 12.f, Button::Icon::Dice, kRed);
     ds->SetTooltip("Randomize this voice's sound"); g->AttachControl(ds);
     auto* db = new Button(IRECT(xm + 1, 480, xm + 28, 504), "", [&p, v](IControl*) { p.RandomizeBeat(v); if (v == 5) p.RandomizeBeat(6); }, nullptr, 12.f, Button::Icon::Dice, kBlue);
@@ -202,51 +206,106 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     }
   }
 
-  // ---------------------------------------------------------------- FX bus
-  g->AttachControl(new Panel(IRECT(1296, 74, 1584, 300), kPanel, kBorder, 10.f, "FX BUS"));
-  auto* fxd = new Button(IRECT(1550, 79, 1574, 99), "", [&p](IControl*) { p.RandomizeFx(); }, nullptr, 12.f, Button::Icon::Dice, kRed);
-  fxd->SetTooltip("Randomize the effect's settings"); g->AttachControl(fxd);
+  // ---------------------------------------------------------------- FX buses
+  // One bus at a time: tabs FX1-FX4, Send/Insert mode, effect type, then that effect's controls.
+  // FX1 is the LXR-02's own bus; in Send mode the Dry/wet control sets the Return level.
+  auto setParamFromUI = [&p](int idx, int value) {
+    if (idx < 0) return;
+    const double n = p.GetParam(idx)->ToNormalized(value);
+    p.BeginInformHostOfParamChangeFromUI(idx); p.SetParameterValue(idx, n); p.EndInformHostOfParamChangeFromUI(idx); p.SendParameterValueFromDelegate(idx, n, true);
+  };
+  auto busVal = [&p](int bus, int field) { return p.Api()->getParam(kBusParams[bus][field]); };
+  g->AttachControl(new Panel(IRECT(1296, 74, 1584, 404), kPanel, kBorder, 10.f, "FX BUSES"));
+  auto* fxd = new Button(IRECT(1550, 79, 1574, 99), "", [&p](IControl*) { p.RandomizeFx(p.mFxBus); }, nullptr, 12.f, Button::Icon::Dice, kRed);
+  fxd->SetTooltip("Randomize this bus's effect settings"); g->AttachControl(fxd);
   {
-    const int typeIdx = p.ParamForLxr(PAR_FX_TYPE);
+    // bus tabs: number on top, the bus's effect below
+    class BusTab : public IControl {
+    public:
+      BusTab(const IRECT& r, FMDrum81& p, int bus) : IControl(r), mP(p), mBus(bus) {}
+      void Draw(IGraphics& g) override {
+        const bool sel = mP.mFxBus == mBus;
+        g.FillRoundRect(sel ? kRed : (mMouseIsOver ? kBorder : kRaised), mRECT, 6.f);
+        g.DrawRoundRect(sel ? kRed : kBorderHi, mRECT, 6.f);
+        char n[8]; snprintf(n, sizeof n, "FX%d", mBus + 1);
+        g.DrawText(Txt(11.f, sel ? kBg : kText), n, IRECT(mRECT.L, mRECT.T + 2, mRECT.R, mRECT.MH() + 1));
+        g.DrawText(Txt(8.f, sel ? kBg : kMuted), Type().c_str(), IRECT(mRECT.L, mRECT.MH() - 1, mRECT.R, mRECT.B - 2));
+      }
+      std::string Type() const {
+        char t[16]; const FmdApi* a = mP.Api(); if (!a) return "";
+        const int v = a->getParam(kBusParams[mBus][0]);
+        a->paramTextFor(kBusParams[0][0], v, t, sizeof t);
+        if (a->getParam(kBusMode[mBus])) { std::string s(t); return s + " send"; }
+        return t;
+      }
+      bool IsDirty() override { const std::string k = Type() + (mP.mFxBus == mBus ? "*" : ""); if (k != mLast) { mLast = k; return true; } return IControl::IsDirty(); }
+      void OnMouseDown(float, float, const IMouseMod&) override { mP.mFxBus = mBus; SetDirty(false); }
+      void OnMouseOver(float x, float y, const IMouseMod& mod) override { IControl::OnMouseOver(x, y, mod); SetDirty(false); }
+      void OnMouseOut() override { IControl::OnMouseOut(); SetDirty(false); }
+    private: FMDrum81& mP; int mBus; std::string mLast;
+    };
+    for (int b = 0; b < kNumBuses; b++) g->AttachControl(new BusTab(IRECT(1306 + b * 67.f, 104, 1306 + b * 67.f + 64, 144), p, b));
+    // mode
+    g->AttachControl(new ITextControl(IRECT(1306, 150, 1354, 176), "Mode", Txt(10.f, kMuted, EAlign::Near)));
+    for (int m = 0; m < 2; m++) {
+      auto* mb = new Button(IRECT(1356 + m * 110.f, 150, 1356 + m * 110.f + 108, 176), m ? "Insert" : "Send", [&p, m, setParamFromUI](IControl*) {
+        setParamFromUI(p.ParamForLxr(kBusMode[p.mFxBus]), m ? 0 : 1);
+      }, [&p, m]() { return (p.Api()->getParam(kBusMode[p.mFxBus]) != 0) == (m == 0); }, 11.f);
+      mb->SetTooltip(m ? "Insert: voices whose Out is set to this bus go through it completely"
+                       : "Send: voices feed this bus with their Send knob and stay dry on their own output; only the effect comes back");
+      g->AttachControl(mb);
+    }
+    // effect type
     int lo, hi; a->paramRange(PAR_FX_TYPE, &lo, &hi);
     const int nTypes = hi - lo + 1;
     const float bw = 268.f / nTypes;
     for (int t = 0; t < nTypes; t++) {
       char txt[16]; a->paramTextFor(PAR_FX_TYPE, lo + t, txt, 16);
       const int val = lo + t;
-      g->AttachControl(new Button(IRECT(1306 + t * bw, 104, 1306 + (t + 1) * bw - 2, 130), txt, [&p, typeIdx, val, lo, hi](IControl*) {
-        const double n = (double)(val - lo) / (hi - lo);
-        p.BeginInformHostOfParamChangeFromUI(typeIdx); p.SetParameterValue(typeIdx, n); p.EndInformHostOfParamChangeFromUI(typeIdx); p.SendParameterValueFromDelegate(typeIdx, n, true);
-      }, [&p, typeIdx, val]() { return (int)p.GetParam(typeIdx)->Value() == val; }, 11.f));
+      g->AttachControl(new Button(IRECT(1306 + t * bw, 182, 1306 + (t + 1) * bw - 2, 208), txt, [&p, val, setParamFromUI](IControl*) {
+        setParamFromUI(p.ParamForLxr(kBusParams[p.mFxBus][0]), val);
+      }, [&p, val, busVal]() { return busVal(p.mFxBus, 0) == val; }, 11.f));
     }
-    for (int t = 0; t < (int)(sizeof kFx / sizeof kFx[0]); t++) {
-      char group[16]; snprintf(group, sizeof group, "fx%d", t);
-      int n = 0;
-      for (int c = 0; c < kFx[t].n; c++) {
-        if (kFx[t].ctrls[c].lxr == PAR_FX_TYPE) continue;
-        const float cx = 1306 + (n % 4) * 67.f, cy = 138 + (n / 4) * 78.f;
-        AddLxrControl(g, p, IRECT(cx, cy, cx + 64, cy + 74), kFx[t].ctrls[c].lxr, kFx[t].ctrls[c].label, group);
-        n++;
+    // each bus's controls for each effect type; the Watcher shows one set
+    for (int b = 0; b < kNumBuses; b++) {
+      for (int t = 0; t < (int)(sizeof kFx / sizeof kFx[0]); t++) {
+        char group[16]; snprintf(group, sizeof group, "fx%d_%d", b, t);
+        int n = 0;
+        for (int c = 0; c < kFx[t].n; c++) {
+          const int lxr1 = kFx[t].ctrls[c].lxr;
+          if (lxr1 == PAR_FX_TYPE) continue;
+          int f = 0; while (f < 11 && kBusParams[0][f] != lxr1) f++;
+          if (f == 11) continue;
+          const float cx = 1306 + (n % 4) * 67.f, cy = 214 + (n / 4) * 92.f;
+          const IRECT cell(cx, cy, cx + 64, cy + 74);
+          const char* label = f == 1 ? "Out" : kFx[t].ctrls[c].label;
+          if (f == 2) { // dry/wet, or Return in send mode
+            char gi[16], gs[16]; snprintf(gi, sizeof gi, "fxdw%d_%d_0", b, t); snprintf(gs, sizeof gs, "fxdw%d_%d_1", b, t);
+            AddLxrControl(g, p, cell, kBusParams[b][f], "Dry/wet", gi);
+            AddLxrControl(g, p, cell, kBusParams[b][f], "Return", gs);
+          } else AddLxrControl(g, p, cell, kBusParams[b][f], label, group);
+          n++;
+        }
       }
     }
   }
 
   // ---------------------------------------------------------------- global & morph
-  g->AttachControl(new Panel(IRECT(1296, 312, 1584, 622), kPanel, kBorder, 10.f, "GLOBAL & MORPH"));
+  g->AttachControl(new Panel(IRECT(1296, 416, 1584, 622), kPanel, kBorder, 10.f, "GLOBAL & MORPH"));
   {
     struct G { int lxr; const char* label; } gl[] = { { PAR_SHUFFLE, "Shuffle" }, { PAR_ROLL, "Roll rate" }, { PAR_VOICE_DECIMATION_ALL, "Bit rate" },
                                                        { PAR_MORPH, "Morph" }, { PAR_MORPH_KIT_DEST, "Morph kit" } };
     for (int i = 0; i < 5; i++) {
-      const float cx = 1306 + (i % 4) * 67.f, cy = 342 + (i / 4) * 82.f;
-      AddLxrControl(g, p, IRECT(cx, cy, cx + 64, cy + 74), gl[i].lxr, gl[i].label, "");
+      const float cx = 1302 + i * 56.f, cy = 444;
+      AddLxrControl(g, p, IRECT(cx, cy, cx + 56, cy + 70), gl[i].lxr, gl[i].label, "");
     }
-    g->AttachControl(new ITextControl(IRECT(1306, 504, 1574, 524), "Tempo follows your DAW.", Txt(10.f, kMuted, EAlign::Near)));
-    g->AttachControl(new ITextControl(IRECT(1306, 524, 1574, 544), "Morph blends toward the target kit.", Txt(10.f, kMuted, EAlign::Near)));
-    g->AttachControl(new Button(IRECT(1306, 552, 1438, 580), "Import kit file...", [&p](IControl* c) {
+    g->AttachControl(new ITextControl(IRECT(1306, 518, 1574, 538), "Tempo follows your DAW.", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new ITextControl(IRECT(1306, 538, 1574, 558), "Morph blends toward the target kit.", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new Button(IRECT(1306, 576, 1438, 604), "Import kit file...", [&p](IControl* c) {
       WDL_String file, dir; c->GetUI()->PromptForFile(file, dir, EFileAction::Open, "SND snd", [&p](const WDL_String& f, const WDL_String&) {
         if (f.GetLength()) { bool ok = false; p.Engine().WithEngine([&](const FmdApi& a) { ok = a.fileImportKit(f.Get(), p.mKitSlot); }); if (ok) p.LoadKit(p.mKitSlot); } });
     }, nullptr, 11.f));
-    g->AttachControl(new Button(IRECT(1442, 552, 1574, 580), "Export kit file...", [&p](IControl* c) {
+    g->AttachControl(new Button(IRECT(1442, 576, 1574, 604), "Export kit file...", [&p](IControl* c) {
       WDL_String file("FMDKIT.SND"), dir; c->GetUI()->PromptForFile(file, dir, EFileAction::Save, "SND", [&p](const WDL_String& f, const WDL_String&) {
         if (f.GetLength()) { p.StoreKit(p.mKitSlot); p.Engine().WithEngine([&](const FmdApi& a) { a.fileExportKit(f.Get(), p.mKitSlot); }); } });
     }, nullptr, 11.f));
@@ -381,13 +440,22 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     [&p](int dst, MenuButton*) { p.Engine().PostCmd(EngineHost::kCmdPatternCopy, p.EditPattern(), dst); }, 11.f));
   g->AttachControl(new Button(IRECT(1470, 924, 1574, 950), "Clear pattern", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdPatternClear, p.EditPattern()); }, nullptr, 11.f));
 
-  // show only the selected voice's editor and the chosen effect's controls
-  g->AttachControl(new Watcher([g, &p, lastVoice = -1, lastFx = -1]() mutable {
-    const int fxType = (int)p.GetParam(p.ParamForLxr(PAR_FX_TYPE))->Value();
-    if (p.mVoice == lastVoice && fxType == lastFx) return;
-    lastVoice = p.mVoice; lastFx = fxType;
+  // show only the selected voice's editor and the selected bus's controls for its effect and mode
+  g->AttachControl(new Watcher([g, &p, lastVoice = -1, lastKey = -1]() mutable {
+    const int bus = p.mFxBus, fxType = p.Api()->getParam(kBusParams[bus][0]), mode = p.Api()->getParam(kBusMode[bus]) ? 1 : 0;
+    const int key = bus * 100 + fxType * 10 + mode;
+    if (p.mVoice == lastVoice && key == lastKey) return;
+    lastVoice = p.mVoice; lastKey = key;
     for (int v = 0; v < 6; v++) { char grp[16]; snprintf(grp, sizeof grp, "voice%d", v); g->ForControlInGroup(grp, [v, &p](IControl* c) { c->Hide(v != p.mVoice); }); }
-    for (int t = 0; t < (int)(sizeof kFx / sizeof kFx[0]); t++) { char grp[16]; snprintf(grp, sizeof grp, "fx%d", t); g->ForControlInGroup(grp, [t, fxType](IControl* c) { c->Hide(t != fxType); }); }
+    for (int b = 0; b < kNumBuses; b++)
+      for (int t = 0; t < (int)(sizeof kFx / sizeof kFx[0]); t++) {
+        char grp[24]; snprintf(grp, sizeof grp, "fx%d_%d", b, t);
+        g->ForControlInGroup(grp, [=](IControl* c) { c->Hide(b != bus || t != fxType); });
+        for (int m = 0; m < 2; m++) {
+          snprintf(grp, sizeof grp, "fxdw%d_%d_%d", b, t, m);
+          g->ForControlInGroup(grp, [=](IControl* c) { c->Hide(b != bus || t != fxType || m != mode); });
+        }
+      }
     g->SetAllControlsDirty();
   }));
 }

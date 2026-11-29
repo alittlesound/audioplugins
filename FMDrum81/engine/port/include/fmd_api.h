@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define FMD_API_VERSION 1
+#define FMD_API_VERSION 2
 #define FMD_NUM_VOICES 6
 #define FMD_NUM_TRACKS 7      /* hi-hat open has its own sequencer track */
 #define FMD_NUM_STEPS 64
@@ -104,6 +104,9 @@ typedef struct FmdApi {
   int (*fileExportKit)(const char* path, int slot);
   /* peak level of a voice (0-1) since the last call */
   float (*voicePeak)(int voice);
+  /* version 2: 8 stereo outputs (main, voices 1-6 direct, aux): outs[2k], outs[2k+1]; NULL entries skipped */
+  void (*render8)(float** outs);
+  void (*setDirectAvailable)(int mask); /* bit v: voice v's direct pair is connected; otherwise "Dir" plays on main */
 } FmdApi;
 
 #ifdef __cplusplus

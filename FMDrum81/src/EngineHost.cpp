@@ -183,9 +183,11 @@ void EngineHost::RenderBlock()
 {
   const double blockStart = (double)mReader.Written();
   while (mEvHead < mEvents.size() && mEvents[mEvHead].t <= blockStart) Apply(mEvents[mEvHead++]);
-  float l[kBlock], r[kBlock], al[kBlock], ar[kBlock];
-  mApi->render(l, r, al, ar);
-  for (int i = 0; i < kBlock; i++) { const float f[4] = { l[i], r[i], al[i], ar[i] }; mReader.Write(f, 4); }
+  float buf[kOutChans][kBlock];
+  float* o[kOutChans];
+  for (int c = 0; c < kOutChans; c++) o[c] = buf[c];
+  mApi->render8(o);
+  for (int i = 0; i < kBlock; i++) { float f[kOutChans]; for (int c = 0; c < kOutChans; c++) f[c] = buf[c][i]; mReader.Write(f, kOutChans); }
   uint8_t s, d1, d2;
   while (mApi->midiOut(&s, &d1, &d2)) {
     if ((s & 0xF0) == 0x90 && d2 > 0) mVoiceHits.fetch_add(1, std::memory_order_relaxed);
@@ -262,12 +264,17 @@ void EngineHost::Process(T** outs, int nOutChans, int nFrames, const HostTime& t
   mLastProcessMs = NowMs();
   if (mLocked.load() || !mApi) {
     mInProcess = false;
-    for (int c = 0; c < nOutChans; c++) std::fill(outs[c], outs[c] + nFrames, (T)0);
+    for (int c = 0; c < nOutChans; c++) if (outs[c]) std::fill(outs[c], outs[c] + nFrames, (T)0);
     return;
   }
   if (mSnapReq.load() == 1) { mSnapLen = mApi->stateSave(mSnapBuf.data(), (int)mSnapBuf.size()); mSnapReq = 2; }
-  const bool aux = nOutChans >= 4;
+  auto has = [&](int c) { return c < nOutChans && outs[c] != nullptr; };
+  const bool aux = has(14) && has(15);
   if (aux != mAuxAvail) { mApi->setAuxAvailable(aux); mAuxAvail = aux; }
+  int direct = 0;
+  for (int v = 0; v < FMD_NUM_VOICES; v++) if (has(2 + 2 * v) && has(3 + 2 * v)) direct |= 1 << v;
+  if (direct != mDirectMask) { mApi->setDirectAvailable(direct); mDirectMask = direct; }
+  const int nOut = std::min(nOutChans, kOutChans);
 
   // queue this block's events in time order
   if (mEvHead > 0) { mEvents.erase(mEvents.begin(), mEvents.begin() + (long)mEvHead); mEvHead = 0; }
@@ -280,12 +287,7 @@ void EngineHost::Process(T** outs, int nOutChans, int nFrames, const HostTime& t
   for (int i = 0; i < nFrames; i++) {
     const double pos = ((double)mHostPos + i) * mRatio - mLatency;
     while ((double)mReader.Written() <= pos + SincReader::kHalf + 1) RenderBlock();
-    if (aux) {
-      for (int c = 0; c < 4; c++) outs[c][i] = mReader.Read(c, pos);
-    } else {
-      outs[0][i] = mReader.Read(0, pos);
-      if (nOutChans > 1) outs[1][i] = mReader.Read(1, pos);
-    }
+    for (int c = 0; c < nOut; c++) if (outs[c]) outs[c][i] = (T)mReader.Read(c, pos);
   }
   // MIDI produced by the sequencer, delayed like the audio
   for (auto& m : mMidiOut) {

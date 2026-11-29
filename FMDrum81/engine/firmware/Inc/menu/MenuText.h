@@ -1,3 +1,4 @@
+/* MODIFIED for FMDrum81 by alittlesound, 2026-11-29: desktop-port changes marked FMD_DESKTOP; see engine/PORTING.md. */
 /*
  * MenuText.h
  *
@@ -309,14 +310,26 @@ const char waveformNames[][4]  =
 //-----------------------------------------------------------------
 const char outputNames[][7]  =
 {
+#ifdef FMD_DESKTOP
+	{11},		//number of entries: FMDrum81 adds FX2-FX4 and the voice's direct output
+#else
 	{7},		//number of entries
+#endif
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
 	{"R1"}	,	//Mono Out Right DAC 1
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
+#ifdef FMD_DESKTOP
+	{"FX1"}	,	//to FX Bus 1 (the LXR-02's FX bus)
+	{"FX2"}	,
+	{"FX3"}	,
+	{"FX4"}	,
+	{"Dir"}	,	//the voice's own output
+#else
 	{"FX"}	,	//to FX Bus
+#endif
 };
 //-----------------------------------------------------------------
 //output routing for FX processor, without FX target

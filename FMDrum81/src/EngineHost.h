@@ -26,6 +26,7 @@ class EngineHost {
 public:
   static constexpr double kEngineRate = 44140.0;
   static constexpr int kBlock = 64;
+  static constexpr int kOutChans = 16;
 
   EngineHost();
   ~EngineHost();
@@ -39,7 +40,9 @@ public:
   void Reset(double hostRate);
   int LatencyHostSamples() const;
 
-  // Audio thread. outs: 2 (main) or 4 (main + aux) channels.
+  // Audio thread. outs: up to 16 channels in output order - main L/R, voice 1-6 direct (L/R each),
+  // aux L/R (the hardware's second stereo out). A null pointer means that channel is not connected;
+  // voices whose direct pair is not connected, and the aux pair, then play on the main outputs.
   // T is float or double (instantiated for both).
   template <typename T>
   void Process(T** outs, int nOutChans, int nFrames, const HostTime& t, const HostMidi* midi, int nMidi,
@@ -108,6 +111,7 @@ private:
   bool mPendingLocate = false;
   int mLastTempo = 0;
   bool mAuxAvail = true;
+  int mDirectMask = -1;
 
   std::atomic<int> mPlayStep[FMD_NUM_TRACKS];
   std::atomic<int> mActivePattern{0}, mPendingPattern{0};

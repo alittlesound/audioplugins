@@ -8,6 +8,8 @@
 #include "fmd_engine.h"
 #include "fmd_params.h"
 #include "fmd_port.h"
+#include "fmd_xparams.h"
+#include "fmd_fxbuses.h"
 #include "ff.h"
 #include "Parameters.h"
 #include "menu/menu.h"
@@ -208,9 +210,10 @@ static int sections(Section* s)
     s[n++] = (Section){ "SONG", seq_songData, sizeof seq_songData };
     s[n++] = (Section){ "DIRS", fmd_trackDirection, sizeof fmd_trackDirection };
     s[n++] = (Section){ "RCHC", fmd_ratchetSkip, sizeof fmd_ratchetSkip };
+    s[n++] = (Section){ "XPAR", fmd_xpar, FMD_XPAR_COUNT };
     return n;
 }
-static int api_stateSize(void) { Section s[16]; int n = sections(s), t = 8; for (int i = 0; i < n; i++) t += 8 + (int)s[i].size; return t + 8; }
+static int api_stateSize(void) { Section s[16]; int n = sections(s), t = 8; for (int i = 0; i < n; i++) t += 8 + (int)s[i].size; return t + 8 + 2; /* + MISC */ }
 static int api_stateSave(uint8_t* buf, int size)
 {
     Section s[16]; int n = sections(s);
@@ -227,6 +230,7 @@ static int api_stateLoad(const uint8_t* buf, int size)
     const uint8_t* r = buf + 8; const uint8_t* end = buf + size;
     uint8_t activePat = 0, songOn = 0;
     seq_setRunning(0);
+    fmd_fxbuses_init(); /* projects saved before FX2-FX4 existed get their defaults */
     while (r + 8 <= end) {
         uint32_t sz; memcpy(&sz, r + 4, 4);
         if (r + 8 + sz > end) break;
@@ -241,6 +245,7 @@ static int api_stateLoad(const uint8_t* buf, int size)
     seq_activePattern = seq_pendingPattern = activePat < NUM_PATTERN ? activePat : 0;
     seq_setSongModeEnabled(songOn);
     preset_sendDrumsetParametersImmediate();
+    fmd_fxbuses_reapply();
     seq_setShuffle(activeParameters[PAR_SHUFFLE] / 127.f);
     seq_setRollRate(activeParameters[PAR_ROLL]);
     fmd_setParameter(PAR_PATTERN_MODE, 0); /* keep the kit on pattern changes (see api_init) */
@@ -253,6 +258,7 @@ static float api_voicePeak(int v)
     if (v < 0 || v > 5) return 0.f;
     const float p = fmd_voicePeak[v] / 32768.f; fmd_voicePeak[v] = 0; return p;
 }
+static void api_setDirectAvailable(int on) { fmd_fxbuses_setDirectAvailable(on); }
 static int api_importKit(const char* path, int slot) { return fmd_fileImportKit(path, slot, g_dataRoot); }
 static int api_exportKit(const char* path, int slot) { return fmd_fileExportKit(path, slot, g_dataRoot); }
 
@@ -271,4 +277,5 @@ __attribute__((visibility("default"))) const FmdApi FMD_API_NAME = {
     api_stateSize, api_stateSave, api_stateLoad,
     api_importKit, api_exportKit,
     api_voicePeak,
+    fmd_engine_render8, api_setDirectAvailable,
 };

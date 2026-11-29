@@ -29,7 +29,7 @@ def main():
     mac = platform.system() == 'Darwin'
     archs = a.arch or ([platform.machine()] if mac else [None])
     srcs = [l.strip() for l in open(os.path.join(ROOT, 'port', 'sources.txt')) if l.strip()]
-    srcs += ['port/src/fmd_engine.c', 'port/src/fmd_ff.c', 'port/src/fmd_hw.c', 'port/src/fmd_stubs.c']
+    srcs += ['port/src/fmd_engine.c', 'port/src/fmd_ff.c', 'port/src/fmd_hw.c', 'port/src/fmd_stubs.c', 'port/src/fmd_fxbuses.c']
     # -fno-common: uninitialised globals must not become "common" symbols, which the linker merges
     # across files - that would make all engine copies share one state
     flags = ['-std=gnu11', '-DFMD_DESKTOP', a.opt, '-w', '-fno-strict-aliasing', '-fwrapv', '-fPIC', '-fno-common',

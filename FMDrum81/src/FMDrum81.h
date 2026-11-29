@@ -58,7 +58,7 @@ public:
   void RandomizeGroup(int voice, int group);
   void RandomizeVoice(int voice);
   void RandomizeAllSounds();
-  void RandomizeFx();
+  void RandomizeFx(int bus);
   void RandomizeBeat(int track);        // one track of the pattern being edited
   void RandomizeAllBeats();
 
@@ -77,6 +77,7 @@ public:
   double mAmount = 0.5;  // randomize amount
   float mScale = 1.f;
   int mKitSlot = 0;
+  int mFxBus = 0;        // FX bus shown in the FX panel (0-3)
 
   int EditPattern() const { return mEngine.ActivePattern(); }
   static int VoiceOfTrack(int t) { return t < 6 ? t : 5; }

@@ -13,10 +13,10 @@
 #define BUNDLE_MFR "alittlesound"
 #define BUNDLE_DOMAIN "com"
 
-// main stereo out (outputs 1/2) plus an optional second stereo bus (outputs 3/4), like the hardware
+// stereo, or 8 stereo outputs: main, voice 1-6 direct outputs, aux (the hardware's second stereo out)
 #define PLUG_CHANNEL_IO " \
 0-2 \
-0-2.2"
+0-2.2.2.2.2.2.2.2"
 
 #define PLUG_LATENCY 0
 #define PLUG_TYPE 1

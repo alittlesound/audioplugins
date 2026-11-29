@@ -3,14 +3,39 @@
  * menu's value names. Derived from menu_parseKnobValue() and limitPotValue().
  * SPDX-License-Identifier: GPL-3.0-only */
 #include "fmd_params.h"
+#include "fmd_xparams.h"
+#include "fmd_fxbuses.h"
+
+/* FMDrum81's own parameters (FX2-FX4, bus modes, sends) behave like the firmware's FX1 parameter
+ * they copy; this gives that parameter, or -1 for the ones with no counterpart. */
+static int xparTwin(int paramNr)
+{
+    const int i = paramNr - FMD_XPAR_BASE;
+    if (i < 0 || i >= 3 * FMD_BUS_FIELDS) return -1;
+    static const int twin[FMD_BUS_FIELDS] = { PAR_FX_TYPE, PAR_FX_ROUTING, PAR_FX_DRY_WET, PAR_FX_DIST_TYPE, PAR_FX_P1, PAR_FX_P2,
+                                              PAR_FX_P3, PAR_FX_P4, PAR_FX_RATIO, PAR_FX_WAVE, PAR_FX_DELAY_TYPE };
+    return twin[i % FMD_BUS_FIELDS];
+}
+static int isXpar(int paramNr) { return paramNr >= FMD_XPAR_BASE && paramNr < FMD_XPAR_END; }
 
 int fmd_param_count(void) { return NUM_PARAMS; }
-int fmd_param_dtype(int paramNr) { return (paramNr >= 0 && paramNr < NUM_PARAMS) ? (parameter_dtypes[paramNr] & 0xFF) : -1; }
+int fmd_param_dtype(int paramNr)
+{
+    if (isXpar(paramNr)) { const int t = xparTwin(paramNr); return t >= 0 ? (parameter_dtypes[t] & 0xFF) : (paramNr < FMD_XPAR_SEND_LEVEL(0) || paramNr >= FMD_XPAR_SEND_BUS(0) ? DTYPE_MENU : DTYPE_0B127); }
+    return (paramNr >= 0 && paramNr < NUM_PARAMS) ? (parameter_dtypes[paramNr] & 0xFF) : -1;
+}
 int fmd_param_menuId(int paramNr) { return parameter_dtypes[paramNr] >> 8; }
 
 void fmd_param_range(int paramNr, int* lo, int* hi)
 {
     *lo = 0; *hi = 127;
+    if (isXpar(paramNr)) {
+        const int t = xparTwin(paramNr);
+        if (t >= 0) { fmd_param_range(t, lo, hi); return; }
+        if (paramNr < FMD_XPAR_SEND_LEVEL(0)) *hi = 1;               /* bus mode: insert / send */
+        else if (paramNr >= FMD_XPAR_SEND_BUS(0)) *hi = FMD_NUM_BUSES - 1;
+        return;
+    }
     switch (parameter_dtypes[paramNr] & 0xFF) {
     case DTYPE_0B255: *hi = 255; break;
     case DTYPE_AUTOM_TARGET:
@@ -28,12 +53,20 @@ void fmd_param_range(int paramNr, int* lo, int* hi)
     }
 }
 
-int fmd_getParameter(int paramNr) { return activeParameters[paramNr]; }
+int fmd_getParameter(int paramNr) { if (isXpar(paramNr)) return fmd_fxbuses_getX(paramNr); return (paramNr >= 0 && paramNr < NUM_PARAMS) ? activeParameters[paramNr] : 0; }
 
 /* Text for an arbitrary value (used to label menus); does not change the engine. */
 void fmd_param_text(int paramNr, char* out, int n);
 void fmd_param_textFor(int paramNr, int value, char* out, int n)
 {
+    if (isXpar(paramNr)) {
+        const int t = xparTwin(paramNr);
+        if (t >= 0) { fmd_param_textFor(t, value, out, n); return; }
+        if (paramNr < FMD_XPAR_SEND_LEVEL(0)) snprintf(out, (size_t)n, "%s", value ? "Send" : "Insert");
+        else if (paramNr >= FMD_XPAR_SEND_BUS(0)) snprintf(out, (size_t)n, "FX%d", value + 1);
+        else snprintf(out, (size_t)n, "%d", value);
+        return;
+    }
     const uint8_t keep = activeParameters[paramNr];
     activeParameters[paramNr] = (uint8_t)value;
     fmd_param_text(paramNr, out, n);
@@ -43,6 +76,12 @@ void fmd_param_textFor(int paramNr, int value, char* out, int n)
 /* Set a parameter as if a knob had moved it straight to `value`. */
 void fmd_setParameter(int paramNr, int value)
 {
+    if (isXpar(paramNr)) {
+        int lo, hi; fmd_param_range(paramNr, &lo, &hi);
+        if (value < lo) value = lo; if (value > hi) value = hi;
+        fmd_fxbuses_setX(paramNr, value);
+        return;
+    }
     if (paramNr <= 0 || paramNr >= NUM_PARAMS) return;
     int lo, hi; fmd_param_range(paramNr, &lo, &hi);
     if (value < lo) value = lo; if (value > hi) value = hi;
@@ -91,6 +130,7 @@ void fmd_setParameter(int paramNr, int value)
 /* Short value text, as the LXR-02's display would show it (3-4 characters). */
 void fmd_param_text(int paramNr, char* out, int n)
 {
+    if (isXpar(paramNr)) { fmd_param_textFor(paramNr, fmd_fxbuses_getX(paramNr), out, n); return; }
     char b[24]; memset(b, 0, sizeof b);
     const uint8_t v = activeParameters[paramNr];
     switch (parameter_dtypes[paramNr] & 0xFF) {

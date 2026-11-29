@@ -61,11 +61,13 @@ void mixer_init()
 #ifdef FMD_DESKTOP
 /* FMDrum81: per-voice peak level for the plugin's meters (read and cleared by the plugin) */
 uint16_t fmd_voicePeak[6];
+#include "fmd_fxbuses.h"
 #endif
 IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 {
 	uint8_t i;
 #ifdef FMD_DESKTOP
+	fmd_mixVoice = voiceNr; /* the next mixer_addDataToOutput() call is for this voice */
 	for(i=0;i<OUTPUT_DMA_SIZE;i++) { const int v = buffer[i] < 0 ? -buffer[i] : buffer[i]; if(v > fmd_voicePeak[voiceNr]) fmd_voicePeak[voiceNr] = (uint16_t)v; }
 #endif
 	float phaseInc = mixer_decimation_rate[voiceNr]*mixer_decimation_rate[6];
@@ -445,6 +447,10 @@ IN_ITCM_RAM static inline void mixer_addDataToOutputFilteredPan(uint8_t dest, co
 //-----------------------------------------------------------------------
 IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float panL, const float panR,  int16_t* data,int16_t* outL,int16_t* outR,int16_t* outL2, int16_t* outR2, int16_t *fxBuffer)
 {
+#ifdef FMD_DESKTOP
+	/* FMDrum81: per-voice send, FX1-FX4 and direct outputs */
+	if(fmd_fxbuses_route(&dest, panL, panR, data)) return;
+#endif
 	//check if a cable is in the selected out
 	dest = mixer_checkOutJackAvailable(dest);
 	//assert_param(dest <= MIXER_ROUTING_DAC2_R);
@@ -717,7 +723,11 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #endif
 
 #endif
+#ifdef FMD_DESKTOP
+	fmd_fxbuses_process(&output[pos], &output2[pos]);
+#else
 	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
+#endif
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

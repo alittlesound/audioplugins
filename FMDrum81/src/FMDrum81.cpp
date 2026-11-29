@@ -84,12 +84,14 @@ void FMDrum81::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   t.looping = mTimeInfo.mTransportLoopEnabled;
   t.loopStart = mTimeInfo.mCycleStart;
   t.loopEnd = mTimeInfo.mCycleEnd;
-  const bool aux = IsChannelConnected(ERoute::kOutput, 2) && IsChannelConnected(ERoute::kOutput, 3);
-  sample* outs[4] = { outputs[0], outputs[1], aux ? outputs[2] : nullptr, aux ? outputs[3] : nullptr };
-  mEngine.Process(outs, aux ? 4 : 2, nFrames, t, mMidiIn.data(), (int)mMidiIn.size(),
+  // 8 stereo outputs; a pair the host does not connect plays on the main outputs instead
+  const int nCh = std::min(MaxNChannels(ERoute::kOutput), (int)EngineHost::kOutChans);
+  sample* outs[EngineHost::kOutChans] = {};
+  for (int c = 0; c < nCh; c++) outs[c] = (c < 2 || IsChannelConnected(ERoute::kOutput, c)) ? outputs[c] : nullptr;
+  mEngine.Process(outs, nCh, nFrames, t, mMidiIn.data(), (int)mMidiIn.size(),
     [this](int offset, uint8_t s, uint8_t d1, uint8_t d2) { IMidiMsg m(offset, s, d1, d2); SendMidiMsg(m); });
   mMidiIn.clear();
-  if (!aux) for (int c = 2; c < MaxNChannels(ERoute::kOutput); c++) if (outputs[c]) std::memset(outputs[c], 0, sizeof(sample) * (size_t)nFrames);
+  for (int c = 2; c < MaxNChannels(ERoute::kOutput); c++) if (outputs[c] && (c >= nCh || !outs[c])) std::memset(outputs[c], 0, sizeof(sample) * (size_t)nFrames);
 }
 
 void FMDrum81::ProcessMidiMsg(const IMidiMsg& msg)
@@ -113,7 +115,8 @@ void FMDrum81::OnParamChange(int paramIdx)
 
 void FMDrum81::GetBusName(ERoute direction, int busIdx, int nBuses, WDL_String& str) const
 {
-  if (direction == ERoute::kOutput) str.Set(busIdx == 0 ? "Main 1/2" : "Out 3/4");
+  static const char* names[8] = { "Main", "Drum 1", "Drum 2", "Drum 3", "Snare-Clap", "Cymbal", "Hi-hat", "Aux" };
+  if (direction == ERoute::kOutput) str.Set(busIdx >= 0 && busIdx < 8 ? names[busIdx] : "");
   else str.Set("");
 }
 #endif
@@ -208,7 +211,7 @@ void FMDrum81::Undo()
 void FMDrum81::RandomizeGroup(int voice, int group) { if (Api()) ApplyLxr(mRand.Group(*Api(), voice, group, mAmount), true); }
 void FMDrum81::RandomizeVoice(int voice) { if (Api()) ApplyLxr(mRand.Voice(*Api(), voice, mAmount), true); }
 void FMDrum81::RandomizeAllSounds() { if (Api()) ApplyLxr(mRand.AllVoices(*Api(), mAmount), true); }
-void FMDrum81::RandomizeFx() { if (Api()) ApplyLxr(mRand.Fx(*Api(), mAmount), true); }
+void FMDrum81::RandomizeFx(int bus) { if (Api()) ApplyLxr(mRand.Fx(*Api(), bus, mAmount), true); }
 
 void FMDrum81::RandomizeBeat(int track)
 {

@@ -17,7 +17,8 @@
 #include "Soundengine/DSPAudio/FX/FxRamBuffer.h"
 
 #ifdef FMD_DESKTOP
-INDTCMZ __fp16 FX_BUFFER[FMD_FX_BUFFER_ALLOC];
+__fp16 fmd_fxRam[4][FMD_FX_BUFFER_ALLOC];
+__fp16* fmd_fxRamCur = fmd_fxRam[0];
 #else
 INDTCMZ __fp16 FX_BUFFER[FX_BUFFER_SIZE+1];
 #endif
