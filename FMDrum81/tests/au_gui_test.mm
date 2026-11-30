@@ -60,8 +60,14 @@ int main(int argc, char** argv)
     pump(3.0);
 
     // picture of the window; count pixels that are clearly not the panel background
-    CGImageRef img = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID)[w windowNumber], kCGWindowImageBoundsIgnoreFraming | kCGWindowImageNominalResolution);
-    NSBitmapImageRep* rep = img ? [[NSBitmapImageRep alloc] initWithCGImage:img] : nil;
+    NSBitmapImageRep* rep = nil;
+    {
+      char cmd[512];
+      snprintf(cmd, sizeof cmd, "screencapture -x -o -l %ld /tmp/fmd_editor_cap.png", (long)[w windowNumber]);
+      const int rc = system(cmd);
+      NSData* data = rc == 0 ? [NSData dataWithContentsOfFile:@"/tmp/fmd_editor_cap.png"] : nil;
+      if (data) rep = [NSBitmapImageRep imageRepWithData:data];
+    }
     if (!rep) {
       // no screen capture available: draw the view hierarchy instead
       rep = [v bitmapImageRepForCachingDisplayInRect:v.bounds];
@@ -81,7 +87,6 @@ int main(int argc, char** argv)
       [png writeToFile:[NSString stringWithUTF8String:argv[1]] atomically:YES];
       printf("saved %s\n", argv[1]);
     }
-    if (img) CGImageRelease(img);
     [w orderOut:nil];
     AudioUnitUninitialize(au);
     AudioComponentInstanceDispose(au);
