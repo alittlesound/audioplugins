@@ -87,7 +87,7 @@ int main(int argc, char** argv)
     NSView* v = [factory uiViewForAudioUnit:au withSize:NSMakeSize(0, 0)];
     if (!v) { printf("FAIL: the AU returned no editor view\n"); return 1; }
     printf("view: %.0f x %.0f\n", v.frame.size.width, v.frame.size.height);
-    if (std::fabs(v.frame.size.width - 1600) > 1 || std::fabs(v.frame.size.height - 790) > 1) { printf("FAIL: expected 1600 x 790\n"); return 1; }
+    if (std::fabs(v.frame.size.width - 1200) > 1 || std::fabs(v.frame.size.height - 600) > 1) { printf("FAIL: expected 1200 x 600 (100%%)\n"); return 1; }
 
     NSWindow* w = [[NSWindow alloc] initWithContentRect:v.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     [w setContentView:v];
@@ -99,10 +99,10 @@ int main(int argc, char** argv)
     printf("closed: dark %ld, light %ld\n", dark, light);
     if (dark < 200 || light < 2000) { printf("FAIL: the editor drew (almost) nothing\n"); return 1; }
 
-    // click "LFOs" (panel 85, 737 from the top-left; the view may be flipped or not)
+    // click "LFOs" (layout 85, 737 from the top-left, at 100% = 0.75; the view may be flipped or not)
     NSView* target = v;
     while (target.subviews.count) target = target.subviews[0];
-    const NSPoint inView = NSMakePoint(85, target.isFlipped ? 737 : target.bounds.size.height - 737);
+    const NSPoint inView = NSMakePoint(85 * 0.75, target.isFlipped ? 737 * 0.75 : target.bounds.size.height - 737 * 0.75);
     const NSPoint inWin = [target convertPoint:inView toView:nil];
     for (NSEventType t : { NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp }) {
       NSEvent* ev = [NSEvent mouseEventWithType:t location:inWin modifierFlags:0 timestamp:[[NSProcessInfo processInfo] systemUptime]
@@ -112,7 +112,7 @@ int main(int argc, char** argv)
     }
     pump(2.0);
     printf("after the drawer button: view %.0f x %.0f\n", v.frame.size.width, v.frame.size.height);
-    if (std::fabs(v.frame.size.height - 1220) > 1) { printf("FAIL: the LFO drawer did not open the window to 1220\n"); return 1; }
+    if (std::fabs(v.frame.size.height - 924) > 1) { printf("FAIL: the LFO drawer did not open the window to 924\n"); return 1; }
     [w setContentSize:v.frame.size];
     pump(1.0);
     Capture(w, v, argc > 2 ? argv[2] : nullptr, &dark, &light);

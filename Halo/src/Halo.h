@@ -17,8 +17,9 @@ using namespace iplug::igraphics;
 class Halo final : public iplug::Plugin
 {
 public:
-  static constexpr int kHeightClosed = 790;   // window height at 100%, LFO drawer closed
-  static constexpr int kHeightOpen = 1220;    // ... and open
+  // Layout height, LFO drawer closed and open (the window is this times the scale; "100%" is 0.75).
+  static constexpr int kHeightClosed = 800;
+  static constexpr int kHeightOpen = 1232;
 
   Halo(const InstanceInfo& info);
   ~Halo();
@@ -56,7 +57,7 @@ private:
   std::array<Midi, 1024> mMidi;
   int mNumMidi = 0;
 
-  float mScale = 1.f;
+  float mScale = 0.75f;   // ui::kDefaultScale, "100%"
   bool mDrawerOpen = false;
   std::mt19937 mRng;
 };

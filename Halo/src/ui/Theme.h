@@ -30,7 +30,16 @@ inline const char* const kBold = "Bold";
 // Sizes are CSS pixels (the em size), as in the mockup. NanoVG sizes text by its full line height
 // (ascender + descender), which for Titillium Web is 1.521 em.
 constexpr float kEmToNvg = 1.521f;
-inline IText Txt(float size, const IColor& c, const char* font = kBold, EAlign a = EAlign::Center, EVAlign v = EVAlign::Middle)
-{ return IText(size * kEmToNvg, c, font, a, v); }
+
+// Window sizes, as drawing scales of the 1600-wide layout: 75%, 100%, 150%, 200%. "100%" is 1200 points wide.
+constexpr float kScales[4] = { 0.5625f, 0.75f, 1.125f, 1.5f };
+inline const char* const kScaleNames[4] = { "75%", "100%", "150%", "200%" };
+constexpr float kDefaultScale = 0.75f;
+// At 75% the text is drawn this much larger than the layout, so it stays readable on laptop screens.
+constexpr float kSmallTextBoost = 1.25f;
+inline float TextBoost(const IGraphics& g) { return g.GetDrawScale() < 0.6f ? kSmallTextBoost : 1.f; }
+
+inline IText Txt(const IGraphics& g, float size, const IColor& c, const char* font = kBold, EAlign a = EAlign::Center, EVAlign v = EVAlign::Middle)
+{ return IText(size * kEmToNvg * TextBoost(g), c, font, a, v); }
 
 }} // namespace haloplug::ui

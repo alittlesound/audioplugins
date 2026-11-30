@@ -13,18 +13,37 @@ namespace haloplug { namespace ui {
 using namespace iplug;
 using namespace iplug::igraphics;
 
+// The text made smaller, if need be, so that s fits in maxW (the 75% size draws text larger than the layout).
+inline IText Fit(IGraphics& g, IText t, const char* s, float maxW)
+{
+  IRECT b;
+  const float w = g.MeasureText(t, s, b);
+  if (w > maxW && w > 0) t.mSize *= maxW / w;
+  return t;
+}
+
 // Text with extra space between the letters (the panel's headings), aligned as t.mAlign says within r.
 // Each letter goes where the whole string up to it ends (so kerning is kept), plus the extra space.
 inline void DrawSpaced(IGraphics& g, const IText& t, const char* s, const IRECT& r, float spacing)
 {
   IText one = t; one.mAlign = EAlign::Near;
+  if (TextBoost(g) > 1.f) spacing *= 0.5f;   // larger letters at 75%: less space between them
   const std::string str(s);
   const size_t n = str.size();
   std::vector<float> pre(n + 1, 0.f);
   // NanoVG measures ink, not advance: a marker after each prefix turns ink width into advance (spaces count).
   IRECT b0; const float bar = g.MeasureText(one, "|", b0);
   for (size_t i = 1; i <= n; ++i) { IRECT b; pre[i] = g.MeasureText(one, (str.substr(0, i) + "|").c_str(), b) - bar; }
-  const float total = pre[n] + spacing * (n ? n - 1 : 0);
+  float total = pre[n] + spacing * (n ? n - 1 : 0);
+  if (total > r.W() && n > 1) {          // too wide: less space between letters, then smaller letters
+    spacing = std::max(0.f, (r.W() - pre[n]) / (n - 1));
+    total = pre[n] + spacing * (n - 1);
+    if (total > r.W()) {
+      IText smaller = t; smaller.mSize *= r.W() / total;
+      DrawSpaced(g, smaller, s, r, 0.f);
+      return;
+    }
+  }
   const float x0 = t.mAlign == EAlign::Near ? r.L : (t.mAlign == EAlign::Far ? r.R - total : r.MW() - total / 2);
   for (size_t i = 0; i < n; ++i) {
     if (str[i] == ' ') continue;
@@ -78,7 +97,7 @@ public:
       DrawDice(g, ir, on ? kWhite : kDark);
       tr.L = ir.R + 4;
     }
-    if (!mLabel.empty()) g.DrawText(Txt(mSize, on ? kWhite : kDark, kSemi), mLabel.c_str(), tr);
+    if (!mLabel.empty()) g.DrawText(Fit(g, Txt(g, mSize, on ? kWhite : kDark, kSemi), mLabel.c_str(), tr.W() - 10), mLabel.c_str(), tr);
   }
   bool IsDirty() override { const bool on = mIsOn && mIsOn(); if (on != mWasOn) { mWasOn = on; return true; } return IControl::IsDirty(); }
   void OnMouseDown(float, float, const IMouseMod&) override { if (mAction) mAction(); SetDirty(false); }
@@ -136,7 +155,7 @@ public:
     g.DrawRoundRect(kDark, mRECT.GetPadded(-1.f), 7.f, nullptr, 2.f);
     const IColor fg = on ? kWhite : kDark;
     if (mIcon) mIcon(g, mRECT, fg);
-    else g.DrawText(Txt(mSize, fg, kSemi, mAlign), mLabel.c_str(), mAlign == EAlign::Near ? mRECT.GetPadded(-16.f, 0, 0, 0) : mRECT);
+    else g.DrawText(Fit(g, Txt(g, mSize, fg, kSemi, mAlign), mLabel.c_str(), mRECT.W() - (mAlign == EAlign::Near ? 24 : 6)), mLabel.c_str(), mAlign == EAlign::Near ? mRECT.GetPadded(-16.f, 0, 0, 0) : mRECT);
   }
   void OnMouseDown(float, float, const IMouseMod&) override {
     if (!GetParam()) return;
@@ -157,7 +176,7 @@ public:
     g.FillRoundRect(kWhite, mRECT, 8.f);
     g.DrawRoundRect(kDark, mRECT.GetPadded(-1.f), 8.f, nullptr, 2.f);
     WDL_String s; if (GetParam()) GetParam()->GetDisplay(s);
-    g.DrawText(Txt(17.f, kInk, kBold, EAlign::Near), s.Get(), mRECT.GetPadded(-10.f, 0, -24.f, 0));
+    g.DrawText(Fit(g, Txt(g, 17.f, kInk, kBold, EAlign::Near), s.Get(), mRECT.W() - 36), s.Get(), mRECT.GetPadded(-10.f, 0, -24.f, 0));
     const float x = mRECT.R - 18, y = mRECT.MH();
     g.FillTriangle(kDark, x - 6, y - 3, x + 6, y - 3, x, y + 4);
   }
@@ -189,11 +208,11 @@ public:
     const bool on = GetParam() && GetParam()->Bool();
     g.FillRoundRect(kWhite, mRECT, 7.f);
     g.DrawRoundRect(kRed, mRECT.GetPadded(-1.f), 7.f, nullptr, 2.f);
-    g.DrawText(Txt(15.f, kRed, kBold, EAlign::Near), "PITCH FOLLOW", mRECT.GetPadded(-9.f, 0, 0, 0));
+    g.DrawText(Fit(g, Txt(g, 15.f, kRed, kBold, EAlign::Near), "PITCH FOLLOW", mRECT.W() - 9 - 54), "PITCH FOLLOW", mRECT.GetPadded(-9.f, 0, 0, 0));
     const IRECT badge(mRECT.R - 46, mRECT.MH() - 11, mRECT.R - 8, mRECT.MH() + 11);
     if (on) g.FillRoundRect(kRed, badge, 5.f);
     else g.DrawRoundRect(kRed, badge, 5.f, nullptr, 1.5f);
-    g.DrawText(Txt(14.f, on ? kWhite : kRed, kBold), on ? "ON" : "OFF", badge);
+    g.DrawText(Fit(g, Txt(g, 14.f, on ? kWhite : kRed, kBold), "OFF", badge.W() - 6), on ? "ON" : "OFF", badge);
   }
   bool IsDirty() override { const bool s = mShown(); if (s != mWasShown) { mWasShown = s; return true; } return IControl::IsDirty(); }
   void OnMouseDown(float, float, const IMouseMod&) override {

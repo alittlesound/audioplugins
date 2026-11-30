@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Halo</string>
 	<key>CFBundleGetInfoString</key>
-	<string>Halo v1.0.0 Copyright 2026 alittlesound</string>
+	<string>Halo v1.0.1 Copyright 2026 alittlesound</string>
 	<key>CFBundleIconFile</key>
 	<string>Halo.icns</string>
 	<key>CFBundleIdentifier</key>
@@ -19,11 +19,11 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.0.1</string>
 	<key>CFBundleSignature</key>
 	<string>HaLo</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
+	<string>1.0.1</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSApplicationCategoryType</key>

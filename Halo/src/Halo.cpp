@@ -134,7 +134,7 @@ void Halo::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
 // Saved with the project: every parameter, then the window settings.
 bool Halo::SerializeState(IByteChunk& chunk) const
 {
-  const int version = 1;
+  const int version = 2;   // 2: mScale is the drawing scale (0.5625 ... 1.5); 1 had 0.5 ... 2 for the old sizes
   chunk.Put(&version);
   if (!SerializeParams(chunk)) return false;
   const int drawer = mDrawerOpen ? 1 : 0;
@@ -147,7 +147,7 @@ int Halo::UnserializeState(const IByteChunk& chunk, int pos)
 {
   int version = 0;
   pos = chunk.Get(&version, pos);
-  if (pos < 0 || version != 1) return -1;
+  if (pos < 0 || version < 1 || version > 2) return -1;
   pos = UnserializeParams(chunk, pos);
   if (pos < 0) return pos;
   int drawer = 0;
@@ -155,7 +155,11 @@ int Halo::UnserializeState(const IByteChunk& chunk, int pos)
   const int p2 = chunk.Get(&drawer, pos);
   if (p2 >= 0) { pos = p2; const int p3 = chunk.Get(&scale, pos); if (p3 >= 0) pos = p3; }
   mDrawerOpen = drawer != 0;
-  mScale = (scale == 0.5f || scale == 1.f || scale == 1.5f || scale == 2.f) ? scale : 1.f;
+  if (version == 1) scale *= 0.75f;                      // 1.0.0's 50/100/150/200% -> the same choice now
+  if (scale < 0.5f) scale = 0.5625f;                    // 1.0.0's 50% -> 75%
+  static const float kOk[4] = { 0.5625f, 0.75f, 1.125f, 1.5f };
+  mScale = 0.75f;
+  for (float k : kOk) if (std::fabs(scale - k) < 0.01f) mScale = k;
   return pos;
 }
 

@@ -34,7 +34,7 @@ float DrawSquares(IGraphics& g, const std::vector<int>& nums, bool filled, float
     const IRECT sq(x, midY - 10, x + 18, midY + 10);
     if (filled) g.FillRoundRect(kTeal, sq, 4.f);
     else g.DrawRoundRect(kTeal, sq.GetPadded(-0.75f), 4.f, nullptr, 1.5f);
-    g.DrawText(Txt(13.f, filled ? kWhite : kTeal), std::to_string(n).c_str(), sq);
+    g.DrawText(Txt(g, 13.f, filled ? kWhite : kTeal), std::to_string(n).c_str(), sq);
     x += 21;
   }
   return x;
@@ -46,7 +46,7 @@ void AddModTags(IGraphics* g, Halo& p, const IRECT& r, int dest, EAlign align) {
     if (m.lfos.empty()) return;
     const float w = 36 + 21.f * m.lfos.size();
     float x = align == EAlign::Near ? rr.L : rr.MW() - w / 2;
-    gr.DrawText(Txt(13.f, kTeal, kBold, EAlign::Near), "LFO", IRECT(x, rr.T, x + 34, rr.B));
+    gr.DrawText(Txt(gr, 13.f, kTeal, kBold, EAlign::Near), "LFO", IRECT(x, rr.T, x + 34, rr.B));
     DrawSquares(gr, m.lfos, m.open, x + 33, rr.MH());
   }, [&p, dest]() { return ModsKey(p, dest); });
   c->SetTooltip("LFOs aimed at this knob. Outlined: its attenuverter is at 0, so they have no effect yet.");
@@ -57,14 +57,15 @@ void AddModTags(IGraphics* g, Halo& p, const IRECT& r, int dest, EAlign align) {
 void AddValue(IGraphics* g, Halo& p, const IRECT& r, int param, float size, EAlign align = EAlign::Center) {
   auto text = [&p, param]() { WDL_String s; p.GetParam(param)->GetDisplay(s); return std::string(s.Get()); };
   g->AttachControl(new DrawFn(r, [text, size, align](IGraphics& gr, const IRECT& rr) {
-    gr.DrawText(Txt(size, kTeal, kSemi, align), text().c_str(), rr);
+    const std::string t = text();
+    gr.DrawText(Fit(gr, Txt(gr, size, kTeal, kSemi, align), t.c_str(), rr.W() - 2), t.c_str(), rr);
   }, text));
 }
 
 void AddHeading(IGraphics* g, const IRECT& r, const char* s, float size, float spacing, const IColor& c = kInk, EAlign align = EAlign::Center) {
   const std::string str(s);
   g->AttachControl(new DrawFn(r, [str, size, spacing, c, align](IGraphics& gr, const IRECT& rr) {
-    DrawSpaced(gr, Txt(size, c, kBold, align), str.c_str(), rr, spacing);
+    DrawSpaced(gr, Txt(gr, size, c, kBold, align), str.c_str(), rr, spacing);
   }));
 }
 
@@ -78,7 +79,7 @@ void AddPanel(IGraphics* g, const IRECT& r, const IColor& fill = kPanel, const I
 void AddAtten(IGraphics* g, float cx, float top, int param) {
   g->AttachControl(new Knob(IRECT(cx - 36, top, cx + 36, top + 72), param, Knob::Style::Atten));
   g->AttachControl(new DrawFn(IRECT(cx - 60, top + 72, cx + 60, top + 92), [](IGraphics& gr, const IRECT& rr) {
-    gr.DrawText(Txt(16.f, kInkSoft), "\xE2\x80\x93 ATTEN +", rr);
+    gr.DrawText(Txt(gr, 16.f, kInkSoft), "\xE2\x80\x93 ATTEN +", rr);
   }));
 }
 
@@ -125,7 +126,8 @@ void ShowDrawer(IGraphics* g, bool open)
 
 void BuildUI(IGraphics* g, Halo& p)
 {
-  g->AttachPanelBackground(kBg);
+  // The background covers the open drawer too (AttachPanelBackground would only cover the window as first opened).
+  g->AttachControl(new DrawFn(IRECT(0, 0, PLUG_WIDTH, Halo::kHeightOpen), [](IGraphics& gr, const IRECT& r) { gr.FillRect(kBg, r); }));
   g->LoadFont(kRegular, FONT_REGULAR_FN);
   g->LoadFont(kSemi, FONT_SEMIBOLD_FN);
   g->LoadFont(kBold, FONT_BOLD_FN);
@@ -135,11 +137,9 @@ void BuildUI(IGraphics* g, Halo& p)
   // ---- top bar: maker, window size, randomize everything
   AddHeading(g, IRECT(20, 16, 400, 64), "ALITTLESOUND", 16.f, 2.f, kInkDim, EAlign::Near);
   AddHeading(g, IRECT(1000, 16, 1118, 64), "WINDOW", 15.f, 2.f, kInkDim, EAlign::Far);
-  const float scales[4] = { 0.5f, 1.f, 1.5f, 2.f };
-  const char* names[4] = { "50%", "100%", "150%", "200%" };
   for (int i = 0; i < 4; i++) {
-    const float s = scales[i];
-    g->AttachControl(new Button(IRECT(1134 + i * 70, 21, 1198 + i * 70, 59), names[i], [&p, s]() { p.SetScale(s); },
+    const float s = kScales[i];
+    g->AttachControl(new Button(IRECT(1134 + i * 70, 21, 1198 + i * 70, 59), kScaleNames[i], [&p, s]() { p.SetScale(s); },
                                 [&p, s]() { return std::fabs(p.Scale() - s) < 0.01f; }));
   }
   auto* all = new Button(IRECT(1424, 21, 1584, 59), "Randomize all", [&p]() { p.RandomizeAll(); }, nullptr, 17.f, true);
@@ -194,7 +194,7 @@ void BuildUI(IGraphics* g, Halo& p)
   }
 
   // ---- LFO drawer: a bar that is always there, and the eight LFOs below it when open
-  g->AttachControl(new DrawFn(IRECT(16, 708, 1584, 1204), [&p](IGraphics& gr, const IRECT& r) {
+  g->AttachControl(new DrawFn(IRECT(16, 708, 1584, 1216), [&p](IGraphics& gr, const IRECT& r) {
     const IRECT box(r.L, r.T, r.R, p.DrawerOpen() ? r.B : r.T + 58);
     gr.FillRoundRect(kPanel, box, 14.f);
     gr.DrawRoundRect(kPanelLine, box.GetPadded(-0.5f), 14.f);
@@ -209,7 +209,7 @@ void BuildUI(IGraphics* g, Halo& p)
       const float x = mRECT.L + 22, y = mRECT.MH(), d = mP.DrawerOpen() ? 1.f : -1.f;
       g.DrawLine(kWhite, x - 5, y - 3 * d, x, y + 3 * d, nullptr, 2.5f);
       g.DrawLine(kWhite, x, y + 3 * d, x + 5, y - 3 * d, nullptr, 2.5f);
-      DrawSpaced(g, Txt(18.f, kWhite, kBold, EAlign::Near), "LFOs", IRECT(mRECT.L + 38, mRECT.T, mRECT.R, mRECT.B), 2.f);
+      DrawSpaced(g, Txt(g, 18.f, kWhite, kBold, EAlign::Near), "LFOs", IRECT(mRECT.L + 38, mRECT.T, mRECT.R, mRECT.B), 2.f);
     }
     bool IsDirty() override { if (mP.DrawerOpen() != mWas) { mWas = mP.DrawerOpen(); return true; } return IControl::IsDirty(); }
     void OnMouseDown(float, float, const IMouseMod&) override { mP.SetDrawerOpen(!mP.DrawerOpen()); }
@@ -226,16 +226,16 @@ void BuildUI(IGraphics* g, Halo& p)
       const Mods m = ModsFor(p, d);
       if (m.lfos.empty()) continue;
       used += (int)m.lfos.size();
-      IRECT b; const float tw = gr.MeasureText(Txt(16.f, kTeal, kSemi, EAlign::Near), kDestNames[d], b);
+      IRECT b; const float tw = gr.MeasureText(Txt(gr, 16.f, kTeal, kSemi, EAlign::Near), kDestNames[d], b);
       const float w = 12 + tw + 8 + 21.f * m.lfos.size() + 3;
       const IRECT chip(x, r.MH() - 16, x + w, r.MH() + 16);
       gr.DrawRoundRect(kTeal, chip.GetPadded(-0.75f), 6.f, nullptr, 1.5f);
-      gr.DrawText(Txt(16.f, kTeal, kSemi, EAlign::Near), kDestNames[d], IRECT(x + 12, chip.T, x + 12 + tw + 4, chip.B));
+      gr.DrawText(Txt(gr, 16.f, kTeal, kSemi, EAlign::Near), kDestNames[d], IRECT(x + 12, chip.T, x + 12 + tw + 4, chip.B));
       DrawSquares(gr, m.lfos, m.open, x + 12 + tw + 8, r.MH());
       x += w + 8;
     }
     char t[40]; snprintf(t, sizeof t, "%d of %d LFOs in use", used, kNumLfos);
-    gr.DrawText(Txt(16.f, kInkDim, kRegular, EAlign::Near), t, IRECT(x + 6, r.T, r.R, r.B));
+    gr.DrawText(Txt(gr, 16.f, kInkDim, kRegular, EAlign::Near), t, IRECT(x + 6, r.T, r.R, r.B));
   }, [&p]() { std::string k; for (int d = DEST_FREQUENCY; d < DEST_LAST; d++) k += ModsKey(p, d) + "|"; return k; }));
 
   auto* rl = new Button(IRECT(1380, 717, 1570, 757), "Randomize LFOs", [&p]() { p.RandomizeLfos(); }, nullptr, 17.f, true, kSoftLine);
@@ -272,12 +272,12 @@ void BuildUI(IGraphics* g, Halo& p)
     const float k1 = L + 41.5f, k2 = R - 41.5f;
     g->AttachControl(new Knob(IRECT(k1 - 40, y0 + 254, k1 + 40, y0 + 334), LfoParam(l, kLfoSpeed), Knob::Style::Lfo));
     g->AttachControl(new Knob(IRECT(k2 - 40, y0 + 254, k2 + 40, y0 + 334), LfoParam(l, kLfoAmount), Knob::Style::Lfo, false, kRed));
-    g->AttachControl(new DrawFn(IRECT(k1 - 46, y0 + 336, k1 + 46, y0 + 358), [&p, l](IGraphics& gr, const IRECT& r) {
-      DrawSpaced(gr, Txt(15.f, kInk), SpeedCaption(p.GetParam(LfoParam(l, kLfoMode))->Int(), p.GetParam(LfoParam(l, kLfoFollow))->Bool()), r, 1.5f);
+    g->AttachControl(new DrawFn(IRECT(k1 - 38, y0 + 336, k1 + 38, y0 + 358), [&p, l](IGraphics& gr, const IRECT& r) {
+      DrawSpaced(gr, Txt(gr, 15.f, kInk), SpeedCaption(p.GetParam(LfoParam(l, kLfoMode))->Int(), p.GetParam(LfoParam(l, kLfoFollow))->Bool()), r, 1.5f);
     }, [&p, l]() { return std::string(SpeedCaption(p.GetParam(LfoParam(l, kLfoMode))->Int(), p.GetParam(LfoParam(l, kLfoFollow))->Bool())); }));
-    AddHeading(g, IRECT(k2 - 46, y0 + 336, k2 + 46, y0 + 358), "AMOUNT", 15.f, 1.5f);
-    AddValue(g, p, IRECT(k1 - 46, y0 + 358, k1 + 46, y0 + 380), LfoParam(l, kLfoSpeed), 16.f);
-    AddValue(g, p, IRECT(k2 - 46, y0 + 358, k2 + 46, y0 + 380), LfoParam(l, kLfoAmount), 16.f);
+    AddHeading(g, IRECT(k2 - 38, y0 + 336, k2 + 38, y0 + 358), "AMOUNT", 15.f, 1.5f);
+    AddValue(g, p, IRECT(k1 - 41, y0 + 358, k1 + 41, y0 + 380), LfoParam(l, kLfoSpeed), 16.f);
+    AddValue(g, p, IRECT(k2 - 41, y0 + 358, k2 + 41, y0 + 380), LfoParam(l, kLfoAmount), 16.f);
     for (int i = first; i < g->NControls(); i++) g->GetControl(i)->SetGroup(kDrawerGroup);
   }
   ShowDrawer(g, p.DrawerOpen());
