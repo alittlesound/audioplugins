@@ -1,0 +1,22 @@
+Halo for macOS - installing
+===========================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     Halo.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand)
+     Halo.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
+     Halo.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Halo.component \
+         ~/Library/Audio/Plug-Ins/VST3/Halo.vst3 ~/Library/Audio/Plug-Ins/CLAP/Halo.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+   Halo is an instrument: in Logic, pick it in a software instrument track's Instrument slot
+   (AU Instruments > alittlesound > Halo).
+
+Halo is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/macplugins
