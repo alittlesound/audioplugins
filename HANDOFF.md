@@ -68,6 +68,12 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - **Text:** Titillium Web (TTF from google/fonts, OFL). NanoVG sizes text by line height, which for Titillium is 1.521 em:
   `Theme.h` multiplies the mockup's CSS sizes by `kEmToNvg`. NanoVG measures ink, not advance: letter-spaced headings
   measure each prefix with a "|" after it.
+- **Window size (owner's request after 1.0.0):** choices are 75/100/150/200% where "100%" draws the 1600-wide layout at
+  0.75 (1200 points; the owner's 2560x1440 screen with the Dock showing needs that). At 75% text is drawn 25% larger
+  (`TextBoost`) and shrinks to fit (`Fit`, `DrawSpaced`). Keep layout heights multiples of 16 so every size is whole
+  pixels. Use these sizes for the other four.
+- **Background:** don't use `AttachPanelBackground` with a window that grows: it only covers the first size, and Logic
+  shows the rest pink. Attach a background control covering the largest (drawer open) size.
 - **CI:** a branch push from the session did not start the workflow; opening a (draft) pull request did.
   `au_gui_test.mm` now also plays a note and clicks the drawer button and checks the editor grows.
 - **Effects (Mist, Droplets):** the owner wants MIDI in, so Pitch Follow follows the played note (Root when none is held).
