@@ -1,2 +1,11 @@
 # macplugins
-Mac Plugins
+
+Mac audio plug-ins (VST3, Audio Unit, CLAP) by alittlesound.
+
+| Plug-in | What it is | Download |
+|---|---|---|
+| [FMDrum81](FMDrum81/) | FM / virtual-analog drum machine with sequencer, based on the open-source LXR-02 firmware (GPL-3.0) | [Releases](https://github.com/alittlesound/macplugins/releases) |
+
+Plug-ins are not notarized by Apple: after installing, clear the quarantine flag once, as each plug-in's INSTALL-mac.txt explains.
+
+Working notes for the next plug-ins: [HANDOFF.md](HANDOFF.md).
