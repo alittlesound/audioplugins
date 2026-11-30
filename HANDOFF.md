@@ -120,3 +120,20 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - Knots `config.h` still says `PLUG_HEIGHT 800` and an old size in its comment (the real size, 1088, comes from
   Knots.h); fix it with the next Knots version bump.
 - Next: Droplets (effect with MIDI; same two channel menus fit), then Alloy (16 LFOs, Init all, chips).
+
+## Droplets (fifth plug-in, 1.0.0)
+
+- Same setup as Mist (effect with MIDI, `aumf`, `auval -v aumf DrPl Alts`). MIDI: **Pitch from** (as Mist) and
+  **Seed from** (Off / Any / 1-16, default Off): held notes hold the SEED gate input high, as a gate in the module's
+  socket; while it is on, Seed counts as patched (Density's job changes).
+- The labels follow the module's modes, worked out on the UI side from the parameters (`Droplets::CurrentViews`,
+  `DropletsParams.h`: `Hint`, `AttenLabel`, `KnobText`, ported from the engine's `KnobDisplay`), so they are right
+  without audio running. Delay mode's held Density comes from the engine (`droplets_density_held`).
+- The engine changes two settings itself: FREEZE let go when the quality or buffer changes, and SEED pressed while
+  latched switches to Gated. Both come from `droplets_changed` after each block and reach the UI through `OnIdle`.
+- Latency depends on the quality: Worn Cassette's wow and flutter is a wandering 0-5 ms delay; its middle (2.5 ms)
+  is added. `SetLatency` is called again when the quality changes.
+- No Init all, no knob dice (owner approved the mockup without them); Randomize all keeps Pitch on its notches,
+  delay mode one time in six, Feedback and Reverb at most 60 %.
+- Heights 880 closed, 1504 open (1200 x 660 / 1128 at 100%).
+- Next: Alloy (16 LFOs, Init all, chips). Then release Mist, Droplets and Alloy together (owner's wish).

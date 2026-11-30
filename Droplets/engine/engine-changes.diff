@@ -1,0 +1,41 @@
+--- a/beads/dsp/delay_controller.cc
++++ b/beads/dsp/delay_controller.cc
+@@ -274,7 +274,11 @@
+         if (new_head) {
+           const int slice_duration = int(
+               clock_.interval(interval) * tap_ratio[ratio]);
+-          const int num_slices = max_delay_ / slice_duration;
++          // (A clock of a few samples can make the slice length 0. The
++          // module's processor answers 0 to a division by zero; say so, as
++          // other processors stop instead.)
++          const int num_slices = slice_duration
++              ? max_delay_ / slice_duration : 0;
+           if (numerator_quantizer_[i].num_steps() != num_slices) {
+             numerator_quantizer_[i].Init(
+                 num_slices,
+--- a/beads/dsp/delay_controller.h
++++ b/beads/dsp/delay_controller.h
+@@ -198,6 +198,9 @@
+       Output* out,
+       size_t size);
+   
++  // Added for the screen: what delay mode's hysteresis on Density holds.
++  inline float density_held() const { return density_filter_.value(); }
++
+  private:
+   template<bool synchronized>
+   void RenderInternal(
+--- a/beads/dsp/processor.h
++++ b/beads/dsp/processor.h
+@@ -163,6 +163,11 @@
+       FloatFrame* out,
+       size_t size);
+   
++  // Added for the screen.
++  inline float delay_density_held() const {
++    return delay_controller_.density_held();
++  }
++
+  private:
+   GranularProcessor<
+       RESOLUTION_16_BIT,

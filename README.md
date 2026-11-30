@@ -8,6 +8,7 @@ Mac audio plug-ins (VST3, Audio Unit, CLAP) by alittlesound.
 | [Halo](Halo/) | Resonator instrument: six resonator models played from MIDI, eight LFOs (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 | [Knots](Knots/) | Digital oscillator voice: 48 models, up to four notes, envelope, eight LFOs (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 | [Mist](Mist/) | Texture effect: granular, stretch, looping delay and spectral modes, freeze, twelve LFOs, MIDI for Pitch Follow and TRIG (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
+| [Droplets](Droplets/) | Granular processor and multi-tap delay: Seed, Freeze, four recording qualities, twelve LFOs, MIDI for Pitch Follow and SEED (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 
 Plug-ins are not notarized by Apple: after installing, clear the quarantine flag once, as each plug-in's INSTALL-mac.txt explains.
 

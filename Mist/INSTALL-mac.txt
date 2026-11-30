@@ -20,7 +20,9 @@ Mist for macOS - installing
    In Logic, with MIDI: make a software instrument track, pick Mist in its Instrument slot
    (AU MIDI-controlled Effects > alittlesound > Mist), and choose the audio to process in the
    Side Chain menu at the top of the Mist window. The notes on that track then reach Mist.
-   In Ableton Live, Bitwig and Reaper, route a MIDI track to the track Mist is on.
+   In Ableton Live, use the VST3 (Live sends no MIDI to Audio Unit effects): set a MIDI track's
+   "MIDI To" to the track Mist is on, then to Mist, and arm the MIDI track or set its Monitor to In.
+   In Bitwig and Reaper, notes on the same track reach Mist.
 
 Mist is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
 https://github.com/alittlesound/macplugins
