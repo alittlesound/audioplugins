@@ -1,4 +1,4 @@
-# Knots 1.0.0 for macOS
+# Knots 1.0.1 for macOS
 
 Digital oscillator voice: 48 models on a segment display, up to four notes at once, an attack/decay envelope, bit and
 rate reduction, scales, and eight LFOs with tempo sync and audio-rate modes. VST3, Audio Unit and CLAP; Apple Silicon
@@ -10,8 +10,8 @@ display to choose from the 48 models, or turn the Model knob. The LFOs are in a 
 to open or close it. Numbered squares next to a knob show which LFOs move it; an outlined square means that knob's
 depth control is at 0.
 
-New on the Mac: **Decay** is an LFO destination. While an LFO is aimed at it, the decay sweeps up from the **LFO
-start** step (next to the Decay knob) by up to Amount x 15 steps.
+New on the Mac: **Decay** is an LFO destination. The decay sweeps up from the Decay knob's step by up to Amount x 15
+steps (Decay at 0 and Amount at 50 %: steps 0 to 7½); the Decay readout shows the range swept.
 
 Install: see [INSTALL-mac.txt](INSTALL-mac.txt). Build it yourself: `./build-mac.sh` (needs the Xcode Command Line
 Tools, CMake and Ninja). Tests without a DAW: `tests/run_tests.sh`.

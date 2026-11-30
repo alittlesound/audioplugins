@@ -19,7 +19,7 @@ Knots::Knots(const InstanceInfo& info)
   // Knobs and lists: ranges, defaults, names and value texts are the MPC version's.
   static const char* const kKnobNames[K_LAST] = {
     "Timbre", "Color", "Timbre Atten", "Color Atten", "Model Atten", "FM Atten", "Coarse", "Fine", "Velocity",
-    "Volume", "Env to Pitch", "Env to Timbre", "Env to Color", "Decay LFO Start" };
+    "Volume", "Env to Pitch", "Env to Timbre", "Env to Color" };
   for (int k = 0; k < K_LAST; k++) {
     const KnobSpec& s = kKnobs[k];
     IParam* p = GetParam(KnobParam(k));

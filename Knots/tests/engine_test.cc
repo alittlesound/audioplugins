@@ -95,7 +95,7 @@ int main() {
     knots_destroy(h);
   }
 
-  // 6. Decay as an LFO destination: the sweep starts at "decay_start" and goes up by Amount x 15 steps.
+  // 6. Decay as an LFO destination: the sweep goes up from the Decay knob's step by Amount x 15 steps.
   {
     auto range = [&](void* h, int* lo, int* hi) {
       *lo = 999; *hi = -1;
@@ -108,39 +108,39 @@ int main() {
     int lo, hi;
     // No LFO on Decay: the envelope gets exactly the knob's setting, as on the MPC.
     void* h = knots_create(48000);
-    knots_set(h, "decay", "9"); knots_set(h, "level", "1"); knots_set(h, "decay_start", "4");
+    knots_set(h, "decay", "9"); knots_set(h, "level", "1");
     Midi3(h, 0x90, 60, 100);
     range(h, &lo, &hi);
     CHECK(lo == 72 && hi == 72, "decay 9 without modulation is table entry 72 (got %d..%d)", lo, hi);
-    // A square LFO at 50 %: from the start step (0) up 7.5 steps; the Decay knob is not used meanwhile.
-    knots_set(h, "decay_start", "0");
+    // Decay at 0, a square LFO at 50 %: from the shortest decay up 7.5 steps.
+    knots_set(h, "decay", "0");
     knots_set(h, "lfo1_dest", "6"); knots_set(h, "lfo1_shape", "2"); knots_set(h, "lfo1_amount", "50"); knots_set(h, "lfo1_speed", "70");
     range(h, &lo, &hi);
-    CHECK(lo == 0 && hi == 60, "start 0, Amount 50 %%: entries 0..60 (got %d..%d)", lo, hi);
-    // Start at step 10, full Amount: 80 up, kept inside the table.
-    knots_set(h, "decay_start", "10"); knots_set(h, "lfo1_amount", "100");
+    CHECK(lo == 0 && hi == 60, "decay 0, Amount 50 %%: entries 0..60 (got %d..%d)", lo, hi);
+    // Decay at 10, full Amount: 80 up, kept inside the table.
+    knots_set(h, "decay", "10"); knots_set(h, "lfo1_amount", "100");
     range(h, &lo, &hi);
-    CHECK(lo == 80 && hi == 127, "start 10, Amount 100 %%: entries 80..127 (got %d..%d)", lo, hi);
+    CHECK(lo == 80 && hi == 127, "decay 10, Amount 100 %%: entries 80..127 (got %d..%d)", lo, hi);
     // Two LFOs stack: 25 % + 25 % reach as far as one at 50 %.
-    knots_set(h, "decay_start", "2"); knots_set(h, "lfo1_amount", "25");
+    knots_set(h, "decay", "2"); knots_set(h, "lfo1_amount", "25");
     knots_set(h, "lfo2_dest", "6"); knots_set(h, "lfo2_shape", "2"); knots_set(h, "lfo2_amount", "25"); knots_set(h, "lfo2_speed", "70");
     range(h, &lo, &hi);
-    CHECK(lo == 16 && hi == 76, "start 2, two LFOs at 25 %%: entries 16..76 (got %d..%d)", lo, hi);
-    // LFOs taken off Decay: back to the knob.
+    CHECK(lo == 16 && hi == 76, "decay 2, two LFOs at 25 %%: entries 16..76 (got %d..%d)", lo, hi);
+    // LFOs taken off Decay: the knob alone.
     knots_set(h, "lfo1_dest", "0"); knots_set(h, "lfo2_dest", "0");
     range(h, &lo, &hi);
-    CHECK(lo == 72 && hi == 72, "back to the Decay knob (got %d..%d)", lo, hi);
+    CHECK(lo == 16 && hi == 16, "back to the Decay knob alone (got %d..%d)", lo, hi);
     knots_destroy(h);
 
-    // It changes the sound: a note with a long decay dies away much faster with the LFO starting at the shortest.
+    // It changes the sound: a short decay rings much longer with an LFO sweeping it up.
     void* a = knots_create(48000), *b = knots_create(48000);
-    for (void* x : { a, b }) { knots_set(x, "level", "1"); knots_set(x, "decay", "12"); }
-    knots_set(b, "lfo1_dest", "6"); knots_set(b, "lfo1_amount", "20"); knots_set(b, "decay_start", "0");
+    for (void* x : { a, b }) { knots_set(x, "level", "1"); knots_set(x, "decay", "5"); }
+    knots_set(b, "lfo1_dest", "6"); knots_set(b, "lfo1_amount", "60"); knots_set(b, "lfo1_shape", "2"); knots_set(b, "lfo1_speed", "0");
     Midi3(a, 0x90, 60, 100); Midi3(b, 0x90, 60, 100);
     Midi3(a, 0x80, 60, 0); Midi3(b, 0x80, 60, 0);
     RenderRms(a, 48000, 0.3, 256, &f); RenderRms(b, 48000, 0.3, 256, &f);
     const double ta = RenderRms(a, 48000, 0.5, 256, &f), tb = RenderRms(b, 48000, 0.5, 256, &f);
-    CHECK(tb < ta * 0.5, "a short decay from the LFO shortens the tail (%.4f vs %.4f)", tb, ta);
+    CHECK(tb > ta * 2.0 && tb > 0.001, "the LFO sweeping the decay up lengthens the tail (%.4f vs %.4f)", tb, ta);
     knots_destroy(a); knots_destroy(b);
   }
 

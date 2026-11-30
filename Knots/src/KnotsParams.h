@@ -53,7 +53,7 @@ inline void KnobText(int k, double v, char* buf, int len) {
       else if (std::fabs(v) < 0.05) snprintf(buf, len, "0.0 dB");
       else snprintf(buf, len, "%+.1f dB", v);
       break;
-    case K_ENV_FM: case K_ENV_TIMBRE: case K_ENV_COLOR: case K_DECAY_START: snprintf(buf, len, "%d", r); break;
+    case K_ENV_FM: case K_ENV_TIMBRE: case K_ENV_COLOR: snprintf(buf, len, "%d", r); break;
     default: snprintf(buf, len, "%d %%", r);
   }
 }

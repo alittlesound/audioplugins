@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Knots</string>
 	<key>CFBundleGetInfoString</key>
-	<string>Knots v1.0.0 Copyright 2026 alittlesound</string>
+	<string>Knots v1.0.1 Copyright 2026 alittlesound</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.alittlesound.clap.Knots</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -17,11 +17,11 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.0.1</string>
 	<key>CFBundleSignature</key>
 	<string>KnTs</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.0</string>
+	<string>1.0.1</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSMinimumSystemVersion</key>

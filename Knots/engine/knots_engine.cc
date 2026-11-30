@@ -400,7 +400,7 @@ void RunBlock(Knots* m) {
     }
   }
 
-  m->decay_mod = decay_lfo ? ClampInt(static_cast<int>(m->knob[K_DECAY_START]) * 8 +
+  m->decay_mod = decay_lfo ? ClampInt(m->choice[C_DECAY] * 8 +
                                       static_cast<int>(lrintf(Clamp(decay_sweep, 0.0f, 1.0f) * kDecayModSteps * 8.0f)),
                                       0, 127)
                            : -1;
@@ -853,8 +853,6 @@ int KnobDisplay(const Knots* m, int k, char* buf, int len) {
       if (fabsf(v) < 0.05f) return Text(buf, len, "0.0 dB");
       return snprintf(buf, len, "%+.1f dB", v);
     case K_ENV_FM: case K_ENV_TIMBRE: case K_ENV_COLOR:
-      return snprintf(buf, len, "%d", r);
-    case K_DECAY_START:
       return snprintf(buf, len, "%d", r);
     default:
       return snprintf(buf, len, "%d %%", r);

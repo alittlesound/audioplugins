@@ -11,9 +11,9 @@ Changes for the Mac, in `knots_engine.cc` and `knots_params.h`:
 - The output rate is chosen when the engine is made (`knots_create(rate)`), so the converter goes from the
   oscillator's native 96 kHz to whatever the DAW runs at. On the MPC it was always 44.1 kHz.
 - `RenderFloat()` gives float output with no 16-bit rounding. It is `Render()` without the rounding.
-- A new LFO destination, **Decay**, added at the end of the list, and a new knob, `decay_start` ("LFO start").
-  While an LFO is aimed at Decay, the envelope's decay sweeps up from the start step, each LFO adding up to
-  Amount x 15 steps as its wave goes from bottom to top; the Decay knob takes over again when no LFO is aimed at it.
+- A new LFO destination, **Decay**, added at the end of the list. While an LFO is aimed at Decay, the envelope's
+  decay sweeps up from the Decay knob's step, each LFO adding up to Amount x 15 steps as its wave goes from bottom
+  to top.
   The sweep moves through the module's own 128-entry decay table (the knob's 16 steps are every 8th entry), and the
   envelope code itself is unchanged.
 - `knots_api.h`: plain C entry points for the plug-in, including the model sounding now and HOLD as the engine has it.

@@ -118,7 +118,7 @@ Button* AddDice(IGraphics* g, float x, float y, float s, std::function<void()> a
 // Heading, hint, knob and value, stacked in a column of width w at x, from y.
 void AddCell(IGraphics* g, Knots& p, float x, float y, float w, const char* name, const char* hint, float size, int param,
              Knob::Style style = Knob::Style::Main, const IColor& arc = kDark, const IColor* pill = nullptr) {
-  const bool narrow = w < 100;
+  const bool narrow = w < 110;
   if (pill) AddPill(g, x, y + 2, w, name, *pill, narrow ? 12.f : 14.f);
   else AddText(g, IRECT(x, y, x + w, y + 26), name, narrow ? 17.f : 19.f, narrow ? 1.f : 2.f);
   float top = y + 32;
@@ -342,7 +342,7 @@ const char* LfoNote(int dest) {
     case DEST_TIMBRE: return "depth \xC3\x97 Modulation knob";
     case DEST_COLOR: return "depth \xC3\x97 Color Mod knob";
     case DEST_TRIGGER: return "fires each time it rises";
-    case DEST_DECAY: return "sweeps up from LFO start";
+    case DEST_DECAY: return "sweeps up from the Decay knob";
     default: return "";
   }
 }
@@ -454,38 +454,36 @@ void BuildUI(IGraphics* g, Knots& p)
   g->AttachControl(new DrawFn(IRECT(244, 592, 896, 698), [&p](IGraphics& gr, const IRECT& r) {
     DrawEnvelope(gr, r, p.GetParam(ChoiceParam(C_ATTACK))->Int(), p.GetParam(ChoiceParam(C_DECAY))->Int());
   }, [&p]() { return std::to_string(p.GetParam(ChoiceParam(C_ATTACK))->Int()) + "/" + std::to_string(p.GetParam(ChoiceParam(C_DECAY))->Int()); }));
-  AddCell(g, p, 244, 712, 88, "ATTACK", "0 \xE2\x80\x93 15", 72, ChoiceParam(C_ATTACK));
-  {   // Decay, and beside it where LFOs on Decay start their sweep
-    const float x = 339;
-    AddText(g, IRECT(x, 712, x + 100, 738), "DECAY", 17.f, 1.f);
-    AddHint(g, IRECT(x, 738, x + 100, 758), "0 \xE2\x80\x93 15");
-    AddHint(g, IRECT(x + 100, 738, x + 176, 758), "LFO start");
-    g->AttachControl(new Knob(IRECT(x + 14, 764, x + 86, 836), ChoiceParam(C_DECAY), Knob::Style::Main));
-    AddValue(g, p, IRECT(x, 838, x + 100, 860), ChoiceParam(C_DECAY), 18.f);
-    auto* st = new Knob(IRECT(x + 112, 774, x + 164, 826), KnobParam(K_DECAY_START), Knob::Style::Main, kModTeal);
-    st->SetTooltip("LFO start: LFOs aimed at Decay sweep up from this step (Amount 100 % = all 15 steps)");
-    g->AttachControl(st);
-    auto range = [&p]() {
+  // Six envelope knobs. While LFOs are aimed at Decay, its readout shows the steps they sweep (up from the knob).
+  AddCell(g, p, 244, 712, 102, "ATTACK", "0 \xE2\x80\x93 15", 72, ChoiceParam(C_ATTACK));
+  {
+    const float x = 354, w = 102;
+    AddText(g, IRECT(x, 712, x + w, 738), "DECAY", 17.f, 1.f);
+    AddHint(g, IRECT(x, 738, x + w, 758), "0 \xE2\x80\x93 15");
+    auto* dk = new Knob(IRECT(x + 15, 764, x + 87, 836), ChoiceParam(C_DECAY), Knob::Style::Main);
+    dk->SetTooltip("Decay. LFOs aimed at Decay sweep it up from here (Amount 100 % = 15 steps)");
+    g->AttachControl(dk);
+    auto text = [&p]() {
       double amount = 0;
       bool any = false;
       for (int l = 0; l < kNumLfos; l++)
         if (p.GetParam(LfoParam(l, kLfoDest))->Int() == DEST_DECAY) { any = true; amount += p.GetParam(LfoParam(l, kLfoAmount))->Value() * 0.01; }
-      const int s0 = p.GetParam(KnobParam(K_DECAY_START))->Int();
+      if (!any) { WDL_String s; p.GetParam(ChoiceParam(C_DECAY))->GetDisplay(s); return std::string(s.Get()); }
+      const int d = p.GetParam(ChoiceParam(C_DECAY))->Int();
       char t[24];
-      if (!any) snprintf(t, sizeof t, "%d", s0);
-      else snprintf(t, sizeof t, "%d \xE2\x80\x93 %d", s0, (int)std::min(15.0, std::floor(s0 + 15.0 * std::min(1.0, amount))));
+      snprintf(t, sizeof t, "%d \xE2\x80\x93 %d", d, (int)std::min(15.0, std::floor(d + 15.0 * std::min(1.0, amount))));
       return std::string(t);
     };
-    g->AttachControl(new DrawFn(IRECT(x + 96, 838, x + 180, 860), [range](IGraphics& gr, const IRECT& r) {
-      const std::string t = range();
-      gr.DrawText(Txt(gr, 18.f, kTeal, kSemi), t.c_str(), r);
-    }, range));
-    AddModTags(g, p, IRECT(x, 864, x + 176, 886), DEST_DECAY);
+    g->AttachControl(new DrawFn(IRECT(x, 838, x + w, 860), [text](IGraphics& gr, const IRECT& r) {
+      const std::string t = text();
+      gr.DrawText(Fit(gr, Txt(gr, 18.f, kTeal, kSemi), t.c_str(), r.W() - 2), t.c_str(), r);
+    }, text));
+    AddModTags(g, p, IRECT(x - 20, 864, x + w + 20, 886), DEST_DECAY);
   }
-  AddCell(g, p, 522, 712, 88, "DELAY", "before strike", 72, ChoiceParam(C_TRIG_DELAY));
-  AddCell(g, p, 617, 712, 88, "\xE2\x80\xBA PITCH", "env amount", 72, KnobParam(K_ENV_FM));
-  AddCell(g, p, 712, 712, 88, "\xE2\x80\xBA TIMBRE", "env amount", 72, KnobParam(K_ENV_TIMBRE), Knob::Style::Main, kModTeal, &kModTeal);
-  AddCell(g, p, 807, 712, 88, "\xE2\x80\xBA COLOR", "env amount", 72, KnobParam(K_ENV_COLOR), Knob::Style::Main, kRed, &kRed);
+  AddCell(g, p, 464, 712, 102, "DELAY", "before strike", 72, ChoiceParam(C_TRIG_DELAY));
+  AddCell(g, p, 574, 712, 102, "\xE2\x80\xBA PITCH", "env amount", 72, KnobParam(K_ENV_FM));
+  AddCell(g, p, 684, 712, 102, "\xE2\x80\xBA TIMBRE", "env amount", 72, KnobParam(K_ENV_TIMBRE), Knob::Style::Main, kModTeal, &kModTeal);
+  AddCell(g, p, 794, 712, 102, "\xE2\x80\xBA COLOR", "env amount", 72, KnobParam(K_ENV_COLOR), Knob::Style::Main, kRed, &kRed);
   struct Pair { const char* name; int choice; const char* a; const char* b; };
   const Pair pairs[3] = { { "LEVEL", C_LEVEL, "Key gate", "Envelope" }, { "TRIGGER", C_TRIG, "Notes", "Auto" },
                           { "NEW NOTE", C_NEWNOTE, "Strike again", "Slur" } };

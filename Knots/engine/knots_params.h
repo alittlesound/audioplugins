@@ -9,7 +9,6 @@ namespace knots {
 enum Knob {
   K_TIMBRE, K_COLOR, K_ATT_TIMBRE, K_ATT_COLOR, K_ATT_MODEL, K_FM, K_COARSE, K_FINE, K_VELOCITY, K_VOLUME,
   K_ENV_FM, K_ENV_TIMBRE, K_ENV_COLOR,
-  K_DECAY_START,            // Mac version: where LFOs on Decay start their sweep
   K_LAST
 };
 
@@ -33,7 +32,6 @@ static const KnobSpec kKnobs[K_LAST] = {
   { "env_fm", 0, 15, 0, true },             // the module's envelope-to-FM, -Timbre and -Color settings
   { "env_timbre", 0, 15, 0, true },
   { "env_color", 0, 15, 0, true },
-  { "decay_start", 0, 15, 0, true },        // a Decay step
 };
 
 // Parameters that choose from a list.
@@ -153,8 +151,8 @@ enum { RANGE_NORMAL, RANGE_440, RANGE_LFO };
 enum Destination { DEST_NONE, DEST_FM, DEST_TIMBRE, DEST_COLOR, DEST_MODEL, DEST_TRIGGER, DEST_DECAY, DEST_LAST };
 static const char* const kDestNames[DEST_LAST] = { "None", "FM (Pitch)", "Timbre", "Color", "Model", "Trigger",
                                                    "Decay" };
-// LFOs on Decay: while any LFO is aimed at it, the envelope's decay sweeps upward from the "decay_start" step, and
-// each LFO adds up to Amount x 15 steps as its wave goes from bottom to top (the Decay knob is not used meanwhile).
+// LFOs on Decay: the envelope's decay sweeps upward from the Decay knob's step, each LFO adding up to Amount x 15
+// steps as its wave goes from bottom to top.
 // Each step is 8 entries of the module's 128-entry envelope table, so the sweep also reaches the entries between.
 static const float kDecayModSteps = 15.0f;
 
