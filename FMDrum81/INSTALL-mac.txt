@@ -1,0 +1,20 @@
+FMDrum81 for macOS - installing
+================================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     FMDrum81.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand, MPC software)
+     FMDrum81.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper, MPC software ...)
+     FMDrum81.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/FMDrum81.component \
+         ~/Library/Audio/Plug-Ins/VST3/FMDrum81.vst3 ~/Library/Audio/Plug-Ins/CLAP/FMDrum81.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+
+FMDrum81 is free software under the GNU GPL v3 (see LICENSE). Source:
+https://github.com/alittlesound/macplugins
