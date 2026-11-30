@@ -17,13 +17,16 @@ enum EParams {
   kPlay = kFirstChoice + C_LAST,
   kHold,
   kLfoFirst,
-  kNumParams = kLfoFirst + kNumLfos * 6
+  kDestOnFirst = kLfoFirst + kNumLfos * 6,    // LFOs to each destination switched on (1) or off (0); added in 1.0.2
+  kNumParams = kDestOnFirst + DEST_LAST - 1
 };
 inline int KnobParam(int k) { return kFirstKnob + k; }
 inline int ChoiceParam(int c) { return kFirstChoice + c; }
 
 enum ELfoField { kLfoDest = 0, kLfoShape, kLfoMode, kLfoFollow, kLfoSpeed, kLfoAmount, kLfoFields };
 inline int LfoParam(int lfo, int field) { return kLfoFirst + lfo * kLfoFields + field; }
+inline int DestOnParam(int dest) { return kDestOnFirst + dest - 1; }      // dest 1 .. DEST_LAST - 1
+inline bool IsLfoDest(int idx) { return idx >= kLfoFirst && idx < kDestOnFirst && (idx - kLfoFirst) % kLfoFields == kLfoDest; }
 
 inline bool IsKnob(int idx) { return idx >= kFirstKnob && idx < kFirstChoice; }
 

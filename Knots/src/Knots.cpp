@@ -32,9 +32,11 @@ Knots::Knots(const InstanceInfo& info)
     "Signature", "Octave", "Scale", "Root", "Range", "Flatten" };
   for (int c = 0; c < C_LAST; c++) {
     const ChoiceSpec& s = kChoices[c];
+    // Range: Normal and 440 Hz. The module's LFO range (three octaves down, no DC filter) is left out on the Mac.
+    const int count = c == C_RANGE ? 2 : s.count;
     IParam* p = GetParam(ChoiceParam(c));
-    p->InitEnum(kChoiceNames[c], s.def, s.count);
-    for (int i = 0; i < s.count; i++) p->SetDisplayText(i, s.names[i]);
+    p->InitEnum(kChoiceNames[c], s.def, count);
+    for (int i = 0; i < count; i++) p->SetDisplayText(i, s.names[i]);
   }
   GetParam(kPlay)->InitBool("Play", false, "", 0, "", "Off", "On");
   GetParam(kHold)->InitBool("Hold", false, "", 0, "", "Off", "On");
@@ -62,6 +64,12 @@ Knots::Knots(const InstanceInfo& info)
     IParam* a = GetParam(LfoParam(l, kLfoAmount));
     a->InitDouble(nm("Amount"), kDefaultLfoAmount, 0., 100., 0.01);
     a->SetDisplayFunc([](double v, WDL_String& str) { char b[16]; snprintf(b, sizeof b, "%d %%", (int)std::lround(v)); str.Set(b); });
+  }
+
+  // Each destination's LFOs can be switched off from the drawer bar (their settings stay).
+  for (int d = 1; d < DEST_LAST; d++) {
+    char name[48]; snprintf(name, sizeof name, "LFOs to %s", kDestNames[d]);
+    GetParam(DestOnParam(d))->InitBool(name, true, "", 0, "", "Off", "On");
   }
 
   mSent.fill(std::numeric_limits<double>::quiet_NaN());
@@ -104,8 +112,12 @@ void Knots::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     return;
   }
   // Settings that changed since the last block.
-  for (int i = 0; i < kNumParams; i++) {
-    const double v = GetParam(i)->Value();
+  for (int i = 0; i < kDestOnFirst; i++) {
+    double v = GetParam(i)->Value();
+    if (IsLfoDest(i)) {   // an LFO whose destination is switched off goes to the engine as "None"
+      const int d = (int)std::lround(v);
+      if (d > 0 && d < DEST_LAST && !GetParam(DestOnParam(d))->Bool()) v = 0.;
+    }
     if (v == mSent[i]) continue;
     const bool first = std::isnan(mSent[i]);
     mSent[i] = v;
@@ -209,7 +221,9 @@ void Knots::RandomizeEnvelope()
 {
   SetParamFromUI(ChoiceParam(C_ATTACK), (double)std::uniform_int_distribution<int>(0, 9)(mRng));
   SetParamFromUI(ChoiceParam(C_DECAY), (double)std::uniform_int_distribution<int>(3, 15)(mRng));
-  for (int k : { K_ENV_FM, K_ENV_TIMBRE, K_ENV_COLOR })
+  // Envelope to pitch is strong (15 is five octaves): seldom, and small.
+  SetParamFromUI(KnobParam(K_ENV_FM), Uniform(0, 1) < 0.75 ? 0. : (double)std::uniform_int_distribution<int>(1, 3)(mRng));
+  for (int k : { K_ENV_TIMBRE, K_ENV_COLOR })
     SetParamFromUI(KnobParam(k), Uniform(0, 1) < 0.4 ? 0. : (double)std::uniform_int_distribution<int>(1, 15)(mRng));
 }
 
@@ -248,6 +262,11 @@ void Knots::RandomizeAll()
   // The depth knobs let the LFOs through (an LFO on FM, Timbre, Color or Model does nothing while its knob is at 0).
   SetParamFromUI(KnobParam(K_FM), Uniform(-30, 30));   // pitch: gentler
   for (int k : { K_ATT_TIMBRE, K_ATT_COLOR, K_ATT_MODEL }) SetParamFromUI(KnobParam(k), Uniform(-70, 70));
+}
+
+void Knots::InitAll()
+{
+  for (int i = 0; i < kNumParams; i++) SetParamFromUI(i, GetParam(i)->GetDefault());
 }
 
 void Knots::SetScale(float scale)

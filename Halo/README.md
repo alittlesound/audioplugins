@@ -1,4 +1,4 @@
-# Halo 1.0.1 for macOS
+# Halo 1.0.2 for macOS
 
 Resonator instrument: six resonator models (Modal, Sympathetic Strings, Inharmonic String, FM Voice, Quantized
 Chords, String + Reverb) played from MIDI notes, one, two or four voices, and eight LFOs with tempo sync and

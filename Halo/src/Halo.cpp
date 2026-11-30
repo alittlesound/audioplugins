@@ -58,6 +58,12 @@ Halo::Halo(const InstanceInfo& info)
     a->SetDisplayFunc([](double v, WDL_String& str) { char b[16]; snprintf(b, sizeof b, "%d %%", (int)std::lround(v)); str.Set(b); });
   }
 
+  // Each destination's LFOs can be switched off from the drawer bar (their settings stay).
+  for (int d = 1; d < DEST_LAST; d++) {
+    char name[48]; snprintf(name, sizeof name, "LFOs to %s", kDestNames[d]);
+    GetParam(DestOnParam(d))->InitBool(name, true, "", 0, "", "Off", "On");
+  }
+
   mSent.fill(std::numeric_limits<double>::quiet_NaN());
   mEngine = halo_create(mRate);
 
@@ -98,8 +104,12 @@ void Halo::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     return;
   }
   // Settings that changed since the last block.
-  for (int i = 0; i < kNumParams; i++) {
-    const double v = GetParam(i)->Value();
+  for (int i = 0; i < kDestOnFirst; i++) {
+    double v = GetParam(i)->Value();
+    if (IsLfoDest(i)) {   // an LFO whose destination is switched off goes to the engine as "None"
+      const int d = (int)std::lround(v);
+      if (d > 0 && d < DEST_LAST && !GetParam(DestOnParam(d))->Bool()) v = 0.;
+    }
     if (v == mSent[i]) continue;
     mSent[i] = v;
     char key[24], val[32];

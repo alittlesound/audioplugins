@@ -1,4 +1,4 @@
-# Knots 1.0.1 for macOS
+# Knots 1.0.2 for macOS
 
 Digital oscillator voice: 48 models on a segment display, up to four notes at once, an attack/decay envelope, bit and
 rate reduction, scales, and eight LFOs with tempo sync and audio-rate modes. VST3, Audio Unit and CLAP; Apple Silicon

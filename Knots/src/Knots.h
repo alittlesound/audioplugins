@@ -43,6 +43,7 @@ public:
   void RandomizeLfo(int lfo);
   void RandomizeLfos();
   void RandomizeAll();        // all of the above and the modulation depth knobs
+  void InitAll();             // every setting back to its default (window size and drawer stay)
   // The model to show: the chosen one, or while an LFO is aimed at Model, the one the engine last played.
   int Shown() {
     for (int l = 0; l < knotsplug::kNumLfos; l++)

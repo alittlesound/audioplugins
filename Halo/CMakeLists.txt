@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(Halo VERSION 1.0.1 LANGUAGES C CXX)
+project(Halo VERSION 1.0.2 LANGUAGES C CXX)
 
 if(NOT DEFINED IPLUG2_DIR)
   set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../iPlug2" CACHE PATH "iPlug2 root directory")

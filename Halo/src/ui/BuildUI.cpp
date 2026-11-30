@@ -13,28 +13,31 @@ namespace {
 
 // The LFOs aimed at a destination, and whether that destination's attenuverter is open (an LFO only
 // reaches a knob through its attenuverter, as a CV input did on the module).
-struct Mods { std::vector<int> lfos; bool open; };
+struct Mods { std::vector<int> lfos; bool open; bool on; };
 Mods ModsFor(Halo& p, int dest) {
   Mods m;
   for (int l = 0; l < kNumLfos; l++) if (p.GetParam(LfoParam(l, kLfoDest))->Int() == dest) m.lfos.push_back(l + 1);
   m.open = std::fabs(p.GetParam(kAttFrequency + (dest - DEST_FREQUENCY))->Value()) > 0.0001;
+  m.on = p.GetParam(DestOnParam(dest))->Bool();
   return m;
 }
 std::string ModsKey(Halo& p, int dest) {
   const Mods m = ModsFor(p, dest);
-  std::string k = m.open ? "o" : "c";
+  std::string k = std::string(m.open ? "o" : "c") + (m.on ? "+" : "-");
   for (int n : m.lfos) k += std::to_string(n) + ",";
   return k;
 }
 
-// "LFO" then one small square per LFO number. Filled: the LFO reaches the knob. Outlined: the knob's
-// attenuverter is at 0, so the LFO is set up but has no effect yet.
-float DrawSquares(IGraphics& g, const std::vector<int>& nums, bool filled, float x, float midY) {
-  for (int n : nums) {
+// One small square per LFO number. Filled: the LFO reaches the knob. Outlined: the knob's attenuverter is at 0, so
+// the LFO is set up but has no effect yet. Grey: this destination's LFOs are switched off (drawer bar).
+float DrawSquares(IGraphics& g, const Mods& m, float x, float midY) {
+  const bool filled = m.open && m.on;
+  const IColor c = m.on ? kTeal : kInkDim;
+  for (int n : m.lfos) {
     const IRECT sq(x, midY - 10, x + 18, midY + 10);
-    if (filled) g.FillRoundRect(kTeal, sq, 4.f);
-    else g.DrawRoundRect(kTeal, sq.GetPadded(-0.75f), 4.f, nullptr, 1.5f);
-    g.DrawText(Txt(g, 13.f, filled ? kWhite : kTeal), std::to_string(n).c_str(), sq);
+    if (filled) g.FillRoundRect(c, sq, 4.f);
+    else g.DrawRoundRect(c, sq.GetPadded(-0.75f), 4.f, nullptr, 1.5f);
+    g.DrawText(Txt(g, 13.f, filled ? kWhite : c), std::to_string(n).c_str(), sq);
     x += 21;
   }
   return x;
@@ -46,10 +49,10 @@ void AddModTags(IGraphics* g, Halo& p, const IRECT& r, int dest, EAlign align) {
     if (m.lfos.empty()) return;
     const float w = 36 + 21.f * m.lfos.size();
     float x = align == EAlign::Near ? rr.L : rr.MW() - w / 2;
-    gr.DrawText(Txt(gr, 13.f, kTeal, kBold, EAlign::Near), "LFO", IRECT(x, rr.T, x + 34, rr.B));
-    DrawSquares(gr, m.lfos, m.open, x + 33, rr.MH());
+    gr.DrawText(Txt(gr, 13.f, m.on ? kTeal : kInkDim, kBold, EAlign::Near), "LFO", IRECT(x, rr.T, x + 34, rr.B));
+    DrawSquares(gr, m, x + 33, rr.MH());
   }, [&p, dest]() { return ModsKey(p, dest); });
-  c->SetTooltip("LFOs aimed at this knob. Outlined: its attenuverter is at 0, so they have no effect yet.");
+  c->SetTooltip("LFOs aimed at this knob. Outlined: its attenuverter is at 0, so they have no effect yet. Grey: switched off in the LFO bar.");
   g->AttachControl(c);
 }
 
@@ -113,6 +116,51 @@ void DrawShape(IGraphics& g, int shape, const IRECT& r, const IColor& c) {
   IStrokeOptions o; o.mJoinOption = ELineJoin::Round;
   g.PathStroke(c, 2.2f, o);
 }
+
+
+// The drawer bar's chips: one per destination with LFOs aimed at it. A click switches that destination's LFOs off or
+// on (their settings stay); switched off, the chip and its squares are grey.
+struct ChipBar : public IControl {
+  Halo& mP; std::vector<std::pair<int, IRECT>> mChips;
+  ChipBar(const IRECT& r, Halo& p) : IControl(r), mP(p) {}
+  void Draw(IGraphics& g) override {
+    mChips.clear();
+    float x = mRECT.L;
+    int used = 0;
+    for (int d = DEST_FREQUENCY; d < DEST_LAST; d++) {
+      const Mods m = ModsFor(mP, d);
+      if (m.lfos.empty()) continue;
+      used += (int)m.lfos.size();
+      const IColor c = m.on ? kTeal : kInkDim;
+      IRECT b; const float tw = g.MeasureText(Txt(g, 16.f, c, kSemi, EAlign::Near), kDestNames[d], b);
+      const float w = 12 + tw + 8 + 21.f * m.lfos.size() + 3;
+      const IRECT chip(x, mRECT.MH() - 16, x + w, mRECT.MH() + 16);
+      if (!m.on) g.FillRoundRect(IColor(255, 226, 223, 216), chip, 6.f);
+      g.DrawRoundRect(c, chip.GetPadded(-0.75f), 6.f, nullptr, 1.5f);
+      g.DrawText(Txt(g, 16.f, c, kSemi, EAlign::Near), kDestNames[d], IRECT(x + 12, chip.T, x + 12 + tw + 4, chip.B));
+      if (!m.on) g.DrawLine(c, x + 10, mRECT.MH() + 1, x + 14 + tw, mRECT.MH() + 1, nullptr, 1.5f);
+      DrawSquares(g, m, x + 12 + tw + 8, mRECT.MH());
+      mChips.push_back({ d, chip });
+      x += w + 8;
+    }
+    char t[64]; snprintf(t, sizeof t, used ? "%d of %d LFOs in use \xC2\xB7 click a name to switch it off" : "%d of %d LFOs in use", used, kNumLfos);
+    g.DrawText(Txt(g, 16.f, kInkDim, kRegular, EAlign::Near), t, IRECT(x + 6, mRECT.T, mRECT.R, mRECT.B));
+  }
+  bool IsDirty() override {
+    std::string k; for (int d = DEST_FREQUENCY; d < DEST_LAST; d++) k += ModsKey(mP, d) + "|";
+    if (k != mLast) { mLast = k; return true; }
+    return IControl::IsDirty();
+  }
+  void OnMouseDown(float x, float y, const IMouseMod&) override {
+    for (auto& c : mChips) if (c.second.Contains(x, y)) {
+      const int idx = DestOnParam(c.first);
+      mP.SetParamFromUI(idx, mP.GetParam(idx)->Bool() ? 0. : 1.);
+      SetDirty(false);
+      return;
+    }
+  }
+  std::string mLast;
+};
 
 const char* const kDrawerGroup = "drawer";
 
@@ -218,25 +266,8 @@ void BuildUI(IGraphics* g, Halo& p)
   db->SetTooltip("Show or hide the eight LFOs");
   g->AttachControl(db);
 
-  // which knobs the LFOs are moving, grouped by knob, then how many LFOs are in use
-  g->AttachControl(new DrawFn(IRECT(154, 712, 1366, 762), [&p](IGraphics& gr, const IRECT& r) {
-    float x = r.L;
-    int used = 0;
-    for (int d = DEST_FREQUENCY; d < DEST_LAST; d++) {
-      const Mods m = ModsFor(p, d);
-      if (m.lfos.empty()) continue;
-      used += (int)m.lfos.size();
-      IRECT b; const float tw = gr.MeasureText(Txt(gr, 16.f, kTeal, kSemi, EAlign::Near), kDestNames[d], b);
-      const float w = 12 + tw + 8 + 21.f * m.lfos.size() + 3;
-      const IRECT chip(x, r.MH() - 16, x + w, r.MH() + 16);
-      gr.DrawRoundRect(kTeal, chip.GetPadded(-0.75f), 6.f, nullptr, 1.5f);
-      gr.DrawText(Txt(gr, 16.f, kTeal, kSemi, EAlign::Near), kDestNames[d], IRECT(x + 12, chip.T, x + 12 + tw + 4, chip.B));
-      DrawSquares(gr, m.lfos, m.open, x + 12 + tw + 8, r.MH());
-      x += w + 8;
-    }
-    char t[40]; snprintf(t, sizeof t, "%d of %d LFOs in use", used, kNumLfos);
-    gr.DrawText(Txt(gr, 16.f, kInkDim, kRegular, EAlign::Near), t, IRECT(x + 6, r.T, r.R, r.B));
-  }, [&p]() { std::string k; for (int d = DEST_FREQUENCY; d < DEST_LAST; d++) k += ModsKey(p, d) + "|"; return k; }));
+  // which knobs the LFOs are moving, grouped by knob (a click switches them off or on), then how many are in use
+  g->AttachControl(new ChipBar(IRECT(154, 712, 1366, 762), p))->SetTooltip("Click a knob's name to switch its LFOs off or on");
 
   auto* rl = new Button(IRECT(1380, 717, 1570, 757), "Randomize LFOs", [&p]() { p.RandomizeLfos(); }, nullptr, 17.f, true, kSoftLine);
   rl->SetTooltip("New random settings for all eight LFOs (knobs only move once their attenuverter is turned up)");
