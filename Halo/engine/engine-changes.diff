@@ -1,0 +1,131 @@
+--- a/rings/dsp/fm_voice.h
++++ b/rings/dsp/fm_voice.h
+@@ -80,9 +80,9 @@
+     feedback_amount_ = feedback_amount;
+   }
+   
+-  inline void TriggerInternalEnvelope() {
+-    amplitude_envelope_ = 1.0f;
+-    brightness_envelope_ = 1.0f;
++  inline void TriggerInternalEnvelope(float gain) {
++    amplitude_envelope_ = gain;
++    brightness_envelope_ = gain < 1.0f ? gain : 1.0f;
+   }
+   
+   inline float SineFm(uint32_t phase, float fm) const {
+--- a/rings/dsp/part.cc
++++ b/rings/dsp/part.cc
+@@ -42,6 +42,7 @@
+   
+   fill(&note_[0], &note_[kMaxPolyphony], 0.0f);
+   
++  strike_gain_ = 1.0f;
+   bypass_ = false;
+   polyphony_ = 1;
+   model_ = RESONATOR_MODEL_MODAL;
+@@ -307,7 +308,7 @@
+   if (performance_state.internal_exciter &&
+       voice == active_voice_ &&
+       performance_state.strum) {
+-    resonator_input_[0] += 0.25f * SemitonesToRatio(
++    resonator_input_[0] += strike_gain_ * 0.25f * SemitonesToRatio(
+         filter_cutoff * filter_cutoff * 24.0f) / filter_cutoff;
+   }
+   
+@@ -335,7 +336,7 @@
+   if (performance_state.internal_exciter &&
+       voice == active_voice_ &&
+       performance_state.strum) {
+-    v.TriggerInternalEnvelope();
++    v.TriggerInternalEnvelope(strike_gain_);
+   }
+ 
+   v.set_frequency(frequency);
+@@ -364,9 +365,13 @@
+     float parameter = model_ == RESONATOR_MODEL_SYMPATHETIC_STRING
+         ? patch.structure
+         : 2.0f + performance_state.chord;
++    float string_tonic = performance_state.tonic + performance_state.fm;
++    float string_note = string_tonic + note_[voice];
++    // Halo: same pitch limits as in Part::Process.
++    CONSTRAIN(string_note, -12.0f, 140.0f);
+     ComputeSympatheticStringsNotes(
+-        performance_state.tonic + performance_state.fm,
+-        performance_state.tonic + note_[voice] + performance_state.fm,
++        string_tonic,
++        string_note,
+         parameter,
+         frequencies,
+         num_strings);
+@@ -391,7 +396,8 @@
+   // Add noise burst.
+   if (performance_state.internal_exciter) {
+     if (voice == active_voice_ && performance_state.strum) {
+-      plucker_[voice].Trigger(frequency, filter_cutoff * 8.0f, patch.position);
++      plucker_[voice].Trigger(
++          frequency, filter_cutoff * 8.0f, patch.position, strike_gain_);
+     }
+     plucker_[voice].Process(noise_burst_buffer_, size);
+     for (size_t i = 0; i < size; ++i) {
+@@ -500,6 +506,9 @@
+     // filter.
+     float cutoff = patch.brightness * (2.0f - patch.brightness);
+     float note = note_[voice] + performance_state.tonic + performance_state.fm;
++    // Halo: MIDI plus modulation can leave the pitch range the module's inputs
++    // cover, which is also the range of the lookup tables below.
++    CONSTRAIN(note, -12.0f, 140.0f);
+     float frequency = SemitonesToRatio(note - 69.0f) * a3;
+     float filter_cutoff_range = performance_state.internal_exciter
+       ? frequency * SemitonesToRatio((cutoff - 0.5f) * 96.0f)
+--- a/rings/dsp/part.h
++++ b/rings/dsp/part.h
+@@ -78,6 +78,9 @@
+       float* aux,
+       size_t size);
+ 
++  // Halo: strength of the next internal strike (1 = the original level).
++  inline void set_strike_gain(float gain) { strike_gain_ = gain; }
++
+   inline bool bypass() const { return bypass_; }
+   inline void set_bypass(bool bypass) { bypass_ = bypass; }
+ 
+@@ -150,6 +153,7 @@
+       float* destination,
+       size_t num_strings);
+   
++  float strike_gain_;
+   bool bypass_;
+   bool dirty_;
+ 
+--- a/rings/dsp/plucker.h
++++ b/rings/dsp/plucker.h
+@@ -49,9 +49,11 @@
+     comb_filter_.Init();
+     remaining_samples_ = 0;
+     comb_filter_period_ = 0.0f;
++    gain_ = 1.0f;
+   }
+   
+-  void Trigger(float frequency, float cutoff, float position) {
++  void Trigger(float frequency, float cutoff, float position, float gain) {
++    gain_ = gain;
+     float ratio = position * 0.9f + 0.05f;
+     float comb_period = 1.0f / frequency * ratio;
+     remaining_samples_ = static_cast<size_t>(comb_period);
+@@ -69,7 +71,7 @@
+     for (size_t i = 0; i < size; ++i) {
+       float in = 0.0f;
+       if (remaining_samples_) {
+-        in = 2.0f * Random::GetFloat() - 1.0f;
++        in = gain_ * (2.0f * Random::GetFloat() - 1.0f);
+         --remaining_samples_;
+       }
+       out[i] = in + comb_gain * comb_filter_.Read(comb_delay);
+@@ -84,6 +86,7 @@
+   size_t remaining_samples_;
+   float comb_filter_period_;
+   float comb_filter_gain_;
++  float gain_;
+   
+   DISALLOW_COPY_AND_ASSIGN(Plucker);
+ };

@@ -49,3 +49,33 @@ This is the starting point for the next project: Mac versions of the plug-ins fi
 ## Where FMDrum81 ended (1.3.0)
 
 The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engine, six voices, sequencer (ratchets with chance, probability, per-lane direction, 16 patterns, song mode, MIDI export and drag), four FX buses (send or insert), one send per voice, a master channel with an insert effect, voice and master meters, randomizers, kit import and export, and window scaling. Still open, on hold by the owner: an "Initialize sound" or "Init voice" menu option.
+
+## Halo (second plug-in, 1.0.0) - what carries over to Mist, Droplets, Knots and Alloy
+
+- **Engine reuse:** each MPC engine (`akaiplugins/<name>/src/<name>_engine.cc`) is used almost as is: add an output-rate
+  `CreateAt(rate)`, a float `RenderFloat()`, and plain C entry points (`<name>_api.h`). Keep an untouched copy in
+  `tests/reference/` and compare 16-bit output sample for sample (`tests/compare_mpc.cc`). The rings/clouds/... code
+  keeps one random generator per process (stmlib `Random`), so run each compared session separately after
+  `stmlib::Random::Seed(0x21)`.
+- **Parameters:** iPlug parameters in the MPC order, minus display-only ones (`lfoN_caption`); the audio thread sends
+  changed values to the engine as the MPC string keys once per block. Value texts copy the MPC `*_display` code.
+- **LFO drawer** (approved for all five): a bar under the panel; opening it grows the window (Halo: 790 -> 1220 at
+  100%) with `GetUI()->Resize`, drawer controls in group "drawer", shown or hidden from the click, never from `IsDirty()`.
+  Open/closed and the window size are saved in the state chunk after the parameters.
+- **LFO tags:** "LFO" + one numbered square per LFO aimed at a knob; filled when it reaches the knob, outlined when the
+  knob's attenuverter is at 0 (in Halo an LFO only reaches a knob through its attenuverter). The closed drawer bar lists
+  them grouped by knob. Alloy's 16 LFOs may need two rows of squares: show that in its mockup.
+- **Text:** Titillium Web (TTF from google/fonts, OFL). NanoVG sizes text by line height, which for Titillium is 1.521 em:
+  `Theme.h` multiplies the mockup's CSS sizes by `kEmToNvg`. NanoVG measures ink, not advance: letter-spaced headings
+  measure each prefix with a "|" after it.
+- **Window size (owner's request after 1.0.0):** choices are 75/100/150/200% where "100%" draws the 1600-wide layout at
+  0.75 (1200 points; the owner's 2560x1440 screen with the Dock showing needs that). At 75% text is drawn 25% larger
+  (`TextBoost`) and shrinks to fit (`Fit`, `DrawSpaced`). Keep layout heights multiples of 16 so every size is whole
+  pixels. Use these sizes for the other four.
+- **Background:** don't use `AttachPanelBackground` with a window that grows: it only covers the first size, and Logic
+  shows the rest pink. Attach a background control covering the largest (drawer open) size.
+- **CI:** a branch push from the session did not start the workflow; opening a (draft) pull request did.
+  `au_gui_test.mm` now also plays a note and clicks the drawer button and checks the editor grows.
+- **Effects (Mist, Droplets):** the owner wants MIDI in, so Pitch Follow follows the played note (Root when none is held).
+  In AU that means type `aumf` (Logic: MIDI-controlled effect, chosen from the plug-in header's MIDI menu); in config.h
+  `PLUG_TYPE 2` and `PLUG_DOES_MIDI_IN 1`. Change `auval -v aumf ...` and the AU test's component type to match.
