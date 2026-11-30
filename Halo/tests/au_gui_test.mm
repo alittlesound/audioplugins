@@ -8,6 +8,7 @@
 #import <AudioUnit/AUCocoaUIView.h>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 
 static void pump(double sec) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:sec]]; }
 
