@@ -6,7 +6,7 @@ Alloy is free software under the **MIT licence**; the text is in [LICENSE](LICEN
 
 - **Modal synthesis engine** (`engine/elements`, `engine/stmlib`): Copyright 2012-2020 Emilie Gillet, MIT licence,
   from <https://github.com/pichenettes/eurorack>, the same copy Alloy for MPC uses. Full notice:
-  [engine/LICENSE](engine/LICENSE). The one small safety fix is in [engine/engine-changes.diff](engine/engine-changes.diff).
+  [engine/LICENSE](engine/LICENSE). The small fixes (one from the MPC version, one for Intel Macs) are in [engine/engine-changes.diff](engine/engine-changes.diff).
   `stmlib/utils/murmurhash3.h` is Austin Appleby's MurmurHash3 (public domain); `stmlib/utils/crc32.h` is by Gary S.
   Brown (1986), free to use without restriction.
 - **Engine interface and sample-rate converter** (`engine/mpc`): Copyright (c) 2026 sd88me, MIT licence, from

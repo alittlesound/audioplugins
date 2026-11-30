@@ -3,7 +3,9 @@
 `alloy_engine.cc`, `alloy_params.h` and `lfo.h` come from Alloy 1.0.0 for MPC
 (<https://github.com/alittlesound/akaiplugins>, folder `alloy/src`). `elements/` and `stmlib/` are the same copies of
 Emilie Gillet's code that the MPC version uses (folder `alloy/third_party`), with its one small fix
-(`engine-changes.diff`). The voice runs at its own 32 kHz, as on the MPC.
+(`engine-changes.diff`), and one more for the Mac: in Dark Voice, a negative FM amount turned into an unsigned
+number is clamped to 0 the way the module's processor, the MPC and Apple Silicon do it (Intel processors would wrap
+it instead), so every Mac sounds like the original. The voice runs at its own 32 kHz, as on the MPC.
 
 Changes for the Mac, all in `alloy_engine.cc`:
 

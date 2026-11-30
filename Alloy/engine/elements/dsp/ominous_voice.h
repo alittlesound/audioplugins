@@ -152,7 +152,12 @@ class FmOscillator {
   }
   
   inline float SineFm(uint32_t phase, float fm) const {
-    phase += static_cast<uint32_t>(fm * 2147483648.0f);
+    // [Alloy] A negative fm turned into an unsigned number is undefined in C++. The module's processor (and the
+    // MPC's, and Apple Silicon) clamp it to 0; Intel processors wrap it. Clamp it here, so every Mac sounds like
+    // the original.
+    const float fm_phase = fm * 2147483648.0f;
+    phase += !(fm_phase > 0.0f) ? 0u
+        : (fm_phase >= 4294967296.0f ? 0xFFFFFFFFu : static_cast<uint32_t>(fm_phase));
     uint32_t integral = phase >> 20;
     float fractional = static_cast<float>(phase << 12) / 4294967296.0f;
     float a = lut_sine[integral];
