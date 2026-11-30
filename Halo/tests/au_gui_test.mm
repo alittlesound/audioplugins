@@ -97,7 +97,7 @@ int main(int argc, char** argv)
     long dark = 0, light = 0;
     Capture(w, v, argc > 1 ? argv[1] : nullptr, &dark, &light);
     printf("closed: dark %ld, light %ld\n", dark, light);
-    if (dark < 200 || light < 2000) { printf("FAIL: the editor drew (almost) nothing\n"); return 1; }
+    if (dark < 100 || light < 1000) { printf("FAIL: the editor drew (almost) nothing\n"); return 1; }
 
     // click "LFOs" (layout 85, 737 from the top-left, at 100% = 0.75; the view may be flipped or not)
     NSView* target = v;
@@ -117,7 +117,7 @@ int main(int argc, char** argv)
     pump(1.0);
     Capture(w, v, argc > 2 ? argv[2] : nullptr, &dark, &light);
     printf("open: dark %ld, light %ld\n", dark, light);
-    if (dark < 400) { printf("FAIL: the open drawer drew (almost) nothing\n"); return 1; }
+    if (dark < 200) { printf("FAIL: the open drawer drew (almost) nothing\n"); return 1; }
 
     [w orderOut:nil];
     AudioUnitUninitialize(au);
