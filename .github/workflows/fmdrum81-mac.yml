@@ -39,14 +39,14 @@ jobs:
             codesign --verify --deep --strict "$b"
           done
 
-      - name: Engine tests (timing, loops, state, several instances, FX buses, outputs)
+      - name: Engine tests (timing, loops, state, several instances, FX buses, master)
         run: |
           cd FMDrum81
           python3 engine/tools/build_engines.py --out ../build/test_engines --instances 4
           clang -std=gnu11 -Iengine/port/include -c ../build/test_engines/fmd_engines.c -o ../build/test_engines/fmd_engines.o
           OBJS="../build/test_engines/fmd_engines.o ../build/test_engines/fmd_engine_*.o"
           mkdir -p /tmp/fmd_data
-          for t in host_sim_test loop_test pattern_switch_test multiout_test; do clang++ -std=c++17 -O2 -Iengine/port/include -Isrc tests/$t.cpp src/EngineHost.cpp $OBJS -o ../build/$t; ../build/$t; done
+          for t in host_sim_test loop_test pattern_switch_test; do clang++ -std=c++17 -O2 -Iengine/port/include -Isrc tests/$t.cpp src/EngineHost.cpp $OBJS -o ../build/$t; ../build/$t; done
           for t in state_test multi_instance_test; do clang++ -std=c++17 -O2 -Iengine/port/include tests/$t.cpp $OBJS -o ../build/$t; ../build/$t; done
           clang -std=gnu11 -DFMD_DESKTOP -w -Iengine/port/include -Iengine/firmware/Inc engine/test/fxbus_test.c $OBJS -lm -o ../build/fxbus_test; ../build/fxbus_test
 
@@ -55,6 +55,18 @@ jobs:
           killall -9 AudioComponentRegistrar || true
           auval -a | grep -i fmdrum || true
           auval -v aumu Fm81 Alts
+
+      - name: Open the AU editor in a test host
+        run: |
+          clang++ -std=c++17 -fobjc-arc FMDrum81/tests/au_gui_test.mm -framework Cocoa -framework AudioToolbox -framework CoreAudio -o au_gui_test
+          ./au_gui_test au-editor.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FMDrum81-editor-screenshot
+          path: au-editor.png
+          if-no-files-found: ignore
 
       - name: Validate VST3 and AU (pluginval)
         run: |

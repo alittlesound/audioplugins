@@ -311,7 +311,7 @@ const char waveformNames[][4]  =
 const char outputNames[][7]  =
 {
 #ifdef FMD_DESKTOP
-	{11},		//number of entries: FMDrum81 adds FX2-FX4 and the voice's direct output
+	{10},		//number of entries: FMDrum81 adds FX2-FX4
 #else
 	{7},		//number of entries
 #endif
@@ -326,7 +326,6 @@ const char outputNames[][7]  =
 	{"FX2"}	,
 	{"FX3"}	,
 	{"FX4"}	,
-	{"Dir"}	,	//the voice's own output
 #else
 	{"FX"}	,	//to FX Bus
 #endif

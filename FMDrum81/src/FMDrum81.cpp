@@ -84,7 +84,7 @@ void FMDrum81::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   t.looping = mTimeInfo.mTransportLoopEnabled;
   t.loopStart = mTimeInfo.mCycleStart;
   t.loopEnd = mTimeInfo.mCycleEnd;
-  // main stereo + 6 mono voice outputs; a voice whose output the host does not connect plays on main
+  // one stereo output (the engine can feed more channels; they stay unconnected and play on main)
   const int nCh = std::min(MaxNChannels(ERoute::kOutput), (int)EngineHost::kOutChans);
   sample* outs[EngineHost::kOutChans] = {};
   for (int c = 0; c < nCh; c++) outs[c] = (c < 2 || IsChannelConnected(ERoute::kOutput, c)) ? outputs[c] : nullptr;
@@ -115,8 +115,7 @@ void FMDrum81::OnParamChange(int paramIdx)
 
 void FMDrum81::GetBusName(ERoute direction, int busIdx, int nBuses, WDL_String& str) const
 {
-  static const char* names[7] = { "Main", "Drum 1", "Drum 2", "Drum 3", "Snare-Clap", "Cymbal", "Hi-hat" };
-  if (direction == ERoute::kOutput) str.Set(busIdx >= 0 && busIdx < 7 ? names[busIdx] : "");
+  if (direction == ERoute::kOutput) str.Set(busIdx == 0 ? "Main" : "");
   else str.Set("");
 }
 #endif

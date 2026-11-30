@@ -167,8 +167,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       for (int t = 0; t < 7; t++) p.Engine().PostCmd(EngineHost::kCmdMute, t, soloed ? 0 : (FMDrum81::VoiceOfTrack(t) != v));
     }, [&p, v]() { if (p.Api()->seqIsMuted(v)) return false; for (int t = 0; t < 7; t++) if (FMDrum81::VoiceOfTrack(t) != v && !p.Api()->seqIsMuted(t)) return false; return true; }, 11.f));
     auto* outBox = new MenuBox(IRECT(x0 + 6, 448, x1 - 6, 472), p.ParamForLxr(kAudioOut[v]), nullptr);
-    outBox->SetTooltip("Out: St1 = main mix; FX1-FX4 = insert into that bus; Dir = this voice's own mono output "
-                       "(load FMDrum81 as a multi-output instrument). A voice on Dir skips the buses, its send and the master.");
+    outBox->SetTooltip("Out: St1 = main mix; FX1-FX4 = insert the voice into that FX bus. (St2, L1-R2 are the hardware's other jacks; here they play on the main output.)");
     g->AttachControl(outBox);
     // send: level knob and which bus (FX1-FX4)
     g->AttachControl(new ITextControl(IRECT(x0, 510, x1, 526), "Send", Txt(9.f, kMuted)));

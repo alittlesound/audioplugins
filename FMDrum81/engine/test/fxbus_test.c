@@ -62,19 +62,16 @@ static double energy(Buf* o, int ch0, int ch1)
 static void s_fx1Insert(void) { delaySettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); }
 static void s_fx2Insert(void) { delaySettings(FMD_XPAR_BUS(2, 0)); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1 + 1); }
 static void s_twoBuses(void) { delaySettings(-1); delaySettings(FMD_XPAR_BUS(3, 0)); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_FX1 + 2); }
-static void s_onlyFx1(void) { delaySettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
-static void s_onlyFx3(void) { delaySettings(FMD_XPAR_BUS(3, 0)); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_FX1 + 2); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_DIRECT); }
+static void s_onlyFx1(void) { delaySettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); A->setParam(PAR_VOL4, 0); }
+static void s_onlyFx3(void) { delaySettings(FMD_XPAR_BUS(3, 0)); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_FX1 + 2); A->setParam(PAR_VOL1, 0); }
 static void s_dry(void) {}
 static void s_send(void) { delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); A->setParam(FMD_XPAR_SEND_LEVEL(0), 127); }
 static void s_sendReturn0(void) { s_send(); A->setParam(PAR_FX_DRY_WET, 0); }
 static void s_sendLevel0(void) { s_send(); A->setParam(FMD_XPAR_SEND_LEVEL(0), 0); }
 static void s_sendFx4(void) { delaySettings(FMD_XPAR_BUS(4, 0)); A->setParam(FMD_XPAR_BUS_MODE(3), 1); A->setParam(FMD_XPAR_SEND_LEVEL(0), 127); A->setParam(FMD_XPAR_SEND_BUS(0), 3); }
-static void s_wetOnly(void) { delaySettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
-static void s_sendV1(void) { s_send(); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
-static void s_dryV1(void) { A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
-static void s_direct4(void) { A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
-static void s_direct4Send(void) { s_direct4(); delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); A->setParam(FMD_XPAR_SEND_LEVEL(3), 127); }
-static void s_direct4Only(void) { s_direct4(); delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); }
+static void s_wetOnly(void) { delaySettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); A->setParam(PAR_VOL4, 0); }
+static void s_sendV1(void) { s_send(); A->setParam(PAR_VOL4, 0); }
+static void s_dryV1(void) { A->setParam(PAR_VOL4, 0); }
 
 static void compSettings(int base /* -1 = FX1, else first master field */)
 {
@@ -84,7 +81,7 @@ static void compSettings(int base /* -1 = FX1, else first master field */)
 }
 static void s_masterComp(void) { compSettings(FMD_XPAR_MASTER(0)); }
 static void s_fx1CompAll(void) { compSettings(-1); A->setParam(PAR_AUDIO_OUT1, FMD_OUT_FX1); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_FX1); }
-static void s_masterOff(void) { A->setParam(FMD_XPAR_MASTER_VOL, 0); A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
+static void s_masterOff(void) { A->setParam(FMD_XPAR_MASTER_VOL, 0); }
 static void s_masterUp(void) { A->setParam(FMD_XPAR_MASTER_VOL, 127); }
 
 static Buf r1, r2, r3;
@@ -125,25 +122,15 @@ int main(void)
     CHECK(we > 1e-3 && maxd < 2e-4, "send is not dry + wet (diff %g)", maxd);
     scenario(s_dry, 1, &r1);
 
-    /* 4. direct outputs: voice 4 on its own pair (outputs 9/10) only; without direct outs it plays on main */
-    scenario(s_direct4, 1, &r2);
-    CHECK(energy(&r2, 5, 5) > 1e-3, "direct out of voice 4 silent");
-    for (int c = 2; c <= 9; c++) if (c != 5) CHECK(energy(&r2, c, c) == 0, "channel %d not silent", c);
-    scenario(s_direct4, 0, &r2);
-    CHECK(memcmp(r1, r2, sizeof(Buf)) == 0, "direct-out fallback differs from St1");
-    /* a voice on its own output ignores its send */
-    scenario(s_direct4Send, 1, &r2); scenario(s_direct4Only, 1, &r3);
-    CHECK(memcmp(r2, r3, sizeof(Buf)) == 0, "a voice on its own output still feeds its send");
-
     /* 6. master channel: the master compressor on the main mix = FX1's compressor with every voice inserted */
     scenario(s_masterComp, 1, &r1); scenario(s_fx1CompAll, 1, &r2);
     CHECK(memcmp(r1, r2, sizeof(Buf)) == 0, "master insert differs from the same effect on FX1");
     scenario(s_dry, 1, &r3);
     diff = 0; for (int b = 0; b < NB; b++) for (int i = 0; i < 64; i++) diff += fabs(r1[b][0][i] - r3[b][0][i]);
     CHECK(diff > 1, "master compressor changes nothing");
-    /* fader down: main silent, a direct output untouched */
+    /* fader down: main silent */
     scenario(s_masterOff, 1, &r1);
-    CHECK(energy(&r1, 0, 1) == 0 && energy(&r1, 5, 5) > 1e-3, "master fader at 0 wrong (main %g, direct %g)", energy(&r1, 0, 1), energy(&r1, 5, 5));
+    CHECK(energy(&r1, 0, 1) == 0, "master fader at 0 leaves sound on main (%g)", energy(&r1, 0, 1));
     /* fader at 127: +6.2 dB (x2.05) */
     scenario(s_masterUp, 1, &r1);
     const double ratio = sqrt(energy(&r1, 0, 1) / energy(&r3, 0, 1));
@@ -152,18 +139,18 @@ int main(void)
     /* 5. state round trip keeps FX2-FX4, modes and sends */
     A->init("/tmp");
     delaySettings(FMD_XPAR_BUS(4, 0)); A->setParam(FMD_XPAR_BUS_MODE(3), 1); A->setParam(FMD_XPAR_SEND_LEVEL(2), 77); A->setParam(FMD_XPAR_SEND_BUS(2), 3);
-    A->setParam(PAR_AUDIO_OUT2, FMD_OUT_DIRECT); A->setParam(FMD_XPAR_MASTER_VOL, 90); A->setParam(FMD_XPAR_MASTER(0), 3);
+    A->setParam(PAR_AUDIO_OUT2, FMD_OUT_FX4); A->setParam(FMD_XPAR_MASTER_VOL, 90); A->setParam(FMD_XPAR_MASTER(0), 3);
     char t[32];
     const int n = A->stateSize(); uint8_t* buf = malloc((size_t)n); A->stateSave(buf, n);
     A->init("/tmp"); A->stateLoad(buf, n);
     CHECK(A->getParam(FMD_XPAR_BUS(4, 0)) == 4 && A->getParam(FMD_XPAR_BUS(4, FMD_BF_P4)) == 80, "bus params not restored");
     CHECK(A->getParam(FMD_XPAR_BUS_MODE(3)) == 1 && A->getParam(FMD_XPAR_SEND_LEVEL(2)) == 77 && A->getParam(FMD_XPAR_SEND_BUS(2)) == 3, "send/mode not restored");
-    CHECK(A->getParam(PAR_AUDIO_OUT2) == FMD_OUT_DIRECT, "direct out not restored");
+    CHECK(A->getParam(PAR_AUDIO_OUT2) == FMD_OUT_FX4, "voice output not restored");
     CHECK(A->getParam(FMD_XPAR_MASTER_VOL) == 90 && A->getParam(FMD_XPAR_MASTER(0)) == 3, "master not restored");
     A->paramTextFor(FMD_XPAR_MASTER_VOL, 100, t, 32); CHECK(strcmp(t, "+0.0 dB") == 0, "master text %s", t);
-    A->paramTextFor(PAR_AUDIO_OUT1, FMD_OUT_DIRECT, t, 32); CHECK(strcmp(t, "Dir") == 0, "out name %s", t);
+    A->paramTextFor(PAR_AUDIO_OUT1, FMD_OUT_FX4, t, 32); CHECK(strcmp(t, "FX4") == 0, "out name %s", t);
     A->paramTextFor(FMD_XPAR_SEND_BUS(0), 2, t, 32); CHECK(strcmp(t, "FX3") == 0, "send bus name %s", t);
-    int lo, hi; A->paramRange(PAR_AUDIO_OUT1, &lo, &hi); CHECK(hi == FMD_OUT_DIRECT, "out range %d", hi);
+    int lo, hi; A->paramRange(PAR_AUDIO_OUT1, &lo, &hi); CHECK(hi == FMD_OUT_FX4, "out range %d", hi);
     A->paramRange(FMD_XPAR_BUS(2, FMD_BF_TYPE), &lo, &hi); CHECK(hi == 4, "fx2 type range %d", hi);
     free(buf);
 

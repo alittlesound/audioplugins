@@ -23,7 +23,7 @@ FMDrum81" line.
 | SD card (FatFs) | `port/src/fmd_ff.c` - the FatFs calls used, mapped to normal files |
 | Hardware RNG | xorshift generator (`port/src/fmd_hw.c`) |
 | 4 kHz system tick (TIM14) and sample-block timer | `port/src/fmd_engine.c` advances the tick from the sample count: 4000 ticks per 44140 samples |
-| Output jack switches | `setAuxAvailable()`: the hardware's second stereo out (St2, L2, R2) folds onto the main pair, exactly as when no cable is plugged in; the plugin's extra outputs are mono voice outputs instead |
+| Output jack switches | `setAuxAvailable()`: the hardware's second stereo out (St2, L2, R2) folds onto the main pair, exactly as when no cable is plugged in; the plugin has one stereo output |
 | Faders | fixed at full; the kit volume parameter is the channel level |
 | LCD, LEDs, buttons, encoder, trigger jacks, UART/USB MIDI | stubs; MIDI out from the sequencer is collected and passed to the host |
 
@@ -46,7 +46,7 @@ and the plugin resamples to the host rate with a windowed-sinc filter.
 | `clockSync.c` | `fmd_sync_prefill()` primes the clock tempo estimate | shuffle and ratchet timing are right from the first clock |
 | `mixer.c` | hands each voice block to `port/src/fmd_fxbuses.c` first; runs the four buses instead of `FxBus_process()` | FMDrum81 additions: FX2-FX4, Send/Insert per bus, one send per voice, direct voice outputs. A voice set to FX1 in Insert mode produces bit-identical output to the firmware's bus (checked against the previous engine) |
 | `FxRamBuffer.c/.h` | `FX_BUFFER` points at the delay memory of the bus being processed | each of the four buses and the master effect has its own delay memory |
-| `MenuText.h` | the voice output list gains FX2, FX3, FX4 and Dir (FX is shown as FX1) | the extra destinations; hardware kits (values 0-6) load unchanged |
+| `MenuText.h` | the voice output list gains FX2, FX3 and FX4 (FX is shown as FX1) | the extra buses; hardware kits (values 0-6) load unchanged |
 | `menu.c`, `presetManager.c` | include a bridge file at the end | lets the plugin set parameters the way the knobs do and import/export single kit files, using the files' static functions |
 
 ## FMDrum81 parameters beyond the firmware's
