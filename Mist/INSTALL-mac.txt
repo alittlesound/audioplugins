@@ -1,0 +1,26 @@
+Mist for macOS - installing
+===========================
+
+1. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+     Mist.component  ->  ~/Library/Audio/Plug-Ins/Components   (Logic, GarageBand)
+     Mist.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
+     Mist.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
+
+2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
+   internet until you clear the "quarantine" flag. Open Terminal and run:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Mist.component \
+         ~/Library/Audio/Plug-Ins/VST3/Mist.vst3 ~/Library/Audio/Plug-Ins/CLAP/Mist.clap
+
+   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+
+3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+   Mist is an effect that also listens to MIDI (for Pitch Follow and TRIG).
+   In Logic, as a plain effect: put it in any Audio FX slot (Audio Units > alittlesound > Mist).
+   In Logic, with MIDI: make a software instrument track, pick Mist in its Instrument slot
+   (AU MIDI-controlled Effects > alittlesound > Mist), and choose the audio to process in the
+   Side Chain menu at the top of the Mist window. The notes on that track then reach Mist.
+   In Ableton Live, Bitwig and Reaper, route a MIDI track to the track Mist is on.
+
+Mist is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/macplugins

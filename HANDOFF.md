@@ -103,3 +103,20 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   Window size and drawer stay.
 - Randomizers must not make wild settings the owner can't trace: Knots' envelope-to-pitch is now seldom and small.
 - Knots' Range has no LFO option on the Mac (it was three octaves down with no DC filter: not useful in a DAW).
+
+## Mist (fourth plug-in, 1.0.0)
+
+- An effect that takes MIDI: `PLUG_TYPE 0` + `PLUG_DOES_MIDI_IN 1` makes the AU an `aumf` (MIDI-controlled effect;
+  plist type `aumf`, `auval -v aumf MiSt Alts`). `PLUG_CHANNEL_IO "1-2 2-2"`; a mono input is copied to both sides.
+  Latency (the two 32 kHz converters' prefill, 80/32000 s) is reported with `SetLatency` in `OnReset`.
+- MIDI (owner's design): **Pitch from** (Any / 1-16) - note-ons set the note Pitch Follow follows, sticky, Root knob
+  until the first note; the Root readout shows the note with a green MIDI tag. **Trig from** (Off / Any / 1-16,
+  default Off) - note-ons press TRIG. Both are engine settings (`midi_pitch`, `midi_trig`), so they are saved.
+- Panel: 9 knob cards + an Input/Root card holding the two MIDI dropdowns; mode, quality, FREEZE, TRIG in a strip;
+  dice next to MODE randomizes the nine knobs and the mode. No Init all on Mist. Drawer: 12 LFO cards in two rows of
+  six, chips per destination as on Knots. Heights 816 closed, 1440 open (1200 x 612 / 1080 at 100%).
+- FREEZE and TRIG are not restored from a saved state (they come back off). FREEZE released by the engine reaches
+  the UI through an atomic flag and `OnIdle`, as Knots' HOLD.
+- Knots `config.h` still says `PLUG_HEIGHT 800` and an old size in its comment (the real size, 1088, comes from
+  Knots.h); fix it with the next Knots version bump.
+- Next: Droplets (effect with MIDI; same two channel menus fit), then Alloy (16 LFOs, Init all, chips).
