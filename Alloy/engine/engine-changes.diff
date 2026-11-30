@@ -1,0 +1,30 @@
+--- a/elements/dsp/string.cc
++++ b/elements/dsp/string.cc
+@@ -115,6 +115,11 @@
+   // Crossfade to infinite decay.
+   if (damping_ >= 0.95f) {
+     float to_infinite = 20.0f * (damping_ - 0.95f);
++    // [Alloy] A strong bow with a short Contour pushes damping_ past 1.0, far
++    // enough to take damping_cutoff beyond the end of lut_svf_shift (257
++    // entries). Stop the crossfade where the table ends.
++    to_infinite = min(to_infinite,
++        (255.999f - damping_cutoff) / (128.0f - damping_cutoff));
+     damping_coefficient += to_infinite * (1.0f - damping_coefficient);
+     brightness += to_infinite * (1.0f - brightness);
+     damping_f += to_infinite * (0.4999f - damping_f);
+--- a/elements/dsp/ominous_voice.h
++++ b/elements/dsp/ominous_voice.h
+@@ -152,7 +152,12 @@
+   }
+   
+   inline float SineFm(uint32_t phase, float fm) const {
+-    phase += static_cast<uint32_t>(fm * 2147483648.0f);
++    // [Alloy] A negative fm turned into an unsigned number is undefined in C++. The module's processor (and the
++    // MPC's, and Apple Silicon) clamp it to 0; Intel processors wrap it. Clamp it here, so every Mac sounds like
++    // the original.
++    const float fm_phase = fm * 2147483648.0f;
++    phase += !(fm_phase > 0.0f) ? 0u
++        : (fm_phase >= 4294967296.0f ? 0xFFFFFFFFu : static_cast<uint32_t>(fm_phase));
+     uint32_t integral = phase >> 20;
+     float fractional = static_cast<float>(phase << 12) / 4294967296.0f;
+     float a = lut_sine[integral];
