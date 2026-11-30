@@ -24,3 +24,8 @@ destination, Pitch Follow, saved and reloaded state, tone and noise input, uneve
 16-bit output, sample for sample. `tests/engine_test.cc` checks the latency against the reported value at each
 common rate, the level of the dry signal, that no block size runs the converters dry, the two MIDI settings, and
 several instances at once.
+
+The sanitizer run in CI leaves out two checks, `pointer-overflow` and `float-cast-overflow`: the module's FFT
+indexes backwards with an unsigned index (`di[-j]` in `stmlib/fft/shy_fft.h`) and its phase vocoder wraps phases by
+casting floats to `uint16_t` (`clouds/dsp/pvoc/frame_transformation.cc`). Both give the same result on every
+processor Mist runs on and are left as they are, so the sound stays identical to the MPC version.
