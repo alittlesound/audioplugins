@@ -79,3 +79,16 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - **Effects (Mist, Droplets):** the owner wants MIDI in, so Pitch Follow follows the played note (Root when none is held).
   In AU that means type `aumf` (Logic: MIDI-controlled effect, chosen from the plug-in header's MIDI menu); in config.h
   `PLUG_TYPE 2` and `PLUG_DOES_MIDI_IN 1`. Change `auval -v aumf ...` and the AU test's component type to match.
+
+## Knots (third plug-in, 1.0.0)
+
+- Same setup as Halo. Engine flags from the MPC build matter: `-ffp-contract=off -fwrapv -fno-strict-aliasing`
+  (CMake and `tests/run_tests.sh`). Check each MPC `build.sh` for its own flags before porting.
+- The MPC reference copy includes `<name>_params_mpc.h` (the unchanged MPC header) when the Mac version changes the
+  params header, so the comparison builds the true original.
+- Owner's additions: LFO destination **Decay** with an **LFO start** knob (the sweep goes up from the start step by
+  Amount x 15 steps; the Decay knob is used when no LFO is on Decay). Added at the end of the destination list.
+- Displays that show what the engine is doing (the model sounding) must fall back to the parameter when that is the
+  same thing: in Logic an idle instrument may not be processed, so engine-reported values go stale.
+- Titillium Web has no "▸" or "→": use "›" and "–". Check new symbols with fontTools before using them.
+- Engine-initiated parameter changes (HOLD let go by All Sound Off) go through an atomic flag and `OnIdle()`.
