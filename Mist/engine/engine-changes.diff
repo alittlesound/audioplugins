@@ -1,0 +1,82 @@
+--- a/clouds/dsp/correlator.cc
++++ b/clouds/dsp/correlator.cc
+@@ -57,7 +57,8 @@
+     uint32_t source_bits = source[i];
+     uint32_t destination_bits = 0;
+     destination_bits |= destination[i] << offset_bits;
+-    destination_bits |= destination[i + 1] >> (32 - offset_bits);
++    // Mist: a shift by 32 gives 0 on the module's processor; say so, as other processors differ.
++    destination_bits |= offset_bits ? destination[i + 1] >> (32 - offset_bits) : 0;
+     uint32_t count = ~(source_bits ^ destination_bits);
+     count = count - ((count >> 1) & 0x55555555);
+     count = (count & 0x33333333) + ((count >> 2) & 0x33333333);
+--- a/clouds/dsp/grain.h
++++ b/clouds/dsp/grain.h
+@@ -98,7 +98,9 @@
+       if (use_lut_for_envelope) {
+         if (quality == GRAIN_QUALITY_HIGH) {
+           float window = 0.0f;
+-          window = stmlib::Interpolate(lut_window, gain, 4096.0f);
++          // Mist: at exactly 1.0 the interpolation would read one entry past the table.
++          window = gain >= 1.0f ? lut_window[4096]
++              : stmlib::Interpolate(lut_window, gain, 4096.0f);
+           gain += smoothness * (window - gain);
+         }
+       } else {
+--- a/clouds/dsp/looping_sample_player.h
++++ b/clouds/dsp/looping_sample_player.h
+@@ -99,12 +99,12 @@
+         int32_t delay_int = (buffer->head() - 4 - size + buffer->size()) << 12;
+         delay_int -= static_cast<int32_t>(delay * 4096.0f);
+         
+-        float l = buffer[0].ReadHermite((delay_int >> 12), delay_int << 4);
++        float l = buffer[0].ReadHermite((delay_int >> 12), static_cast<uint32_t>(delay_int) << 4);   // Mist: wraps, as intended
+         if (num_channels_ == 1) {
+           *out++ = l;
+           *out++ = l;
+         } else if (num_channels_ == 2) {
+-          float r = buffer[1].ReadHermite((delay_int >> 12), delay_int << 4);
++          float r = buffer[1].ReadHermite((delay_int >> 12), static_cast<uint32_t>(delay_int) << 4);   // Mist: wraps, as intended
+           *out++ = l;
+           *out++ = r;
+         }
+@@ -151,12 +151,12 @@
+         int32_t delay_int = (buffer->head() - 4 + buffer->size()) << 12;
+         int32_t position = delay_int - static_cast<int32_t>(
+               (loop_duration_ - phase_ + loop_point_) * 4096.0f);
+-        float l = buffer[0].ReadHermite((position >> 12), position << 4);
++        float l = buffer[0].ReadHermite((position >> 12), static_cast<uint32_t>(position) << 4);
+         if (num_channels_ == 1) {
+           out[0] = l * gain;
+           out[1] = l * gain;
+         } else if (num_channels_ == 2) {
+-          float r = buffer[1].ReadHermite((position >> 12), position << 4);
++          float r = buffer[1].ReadHermite((position >> 12), static_cast<uint32_t>(position) << 4);
+           out[0] = l * gain;
+           out[1] = r * gain;
+         }
+@@ -166,12 +166,12 @@
+           int32_t position = delay_int - static_cast<int32_t>(
+                 (-phase_ + tail_start_) * 4096.0f);
+         
+-          float l = buffer[0].ReadHermite((position >> 12), position << 4);
++          float l = buffer[0].ReadHermite((position >> 12), static_cast<uint32_t>(position) << 4);
+           if (num_channels_ == 1) {
+             out[0] += l * gain;
+             out[1] += l * gain;
+           } else if (num_channels_ == 2) {
+-            float r = buffer[1].ReadHermite((position >> 12), position << 4);
++            float r = buffer[1].ReadHermite((position >> 12), static_cast<uint32_t>(position) << 4);
+             out[0] += l * gain;
+             out[1] += r * gain;
+           }
+--- a/clouds/dsp/window.h
++++ b/clouds/dsp/window.h
+@@ -64,6 +64,7 @@
+     first_sample_ = (start + buffer_size) % buffer_size;
+     phase_increment_ = phase_increment;
+     phase_ = 0;
++    done_ = false;    // Mist: restored. Two clean-up commits of 2023 each removed one of a doubled line; merged, both went.
+     regenerated_ = false;
+     envelope_phase_increment_ = 2.0f / static_cast<float>(width);
+   }
