@@ -29,11 +29,15 @@ inline void DrawSpaced(IGraphics& g, const IText& t, const char* s, const IRECT&
   IText one = t; one.mAlign = EAlign::Near;
   if (TextBoost(g) > 1.f) spacing *= 0.5f;   // larger letters at 75%: less space between them
   const std::string str(s);
-  const size_t n = str.size();
-  std::vector<float> pre(n + 1, 0.f);
+  // Split into letters (UTF-8: a letter can be several bytes, such as the dot in "RESONATOR \u00B7 MODEL").
+  std::vector<size_t> at;
+  for (size_t i = 0; i < str.size(); ++i) if ((static_cast<unsigned char>(str[i]) & 0xC0) != 0x80) at.push_back(i);
+  const size_t n = at.size();
+  at.push_back(str.size());
   // NanoVG measures ink, not advance: a marker after each prefix turns ink width into advance (spaces count).
+  std::vector<float> pre(n + 1, 0.f);
   IRECT b0; const float bar = g.MeasureText(one, "|", b0);
-  for (size_t i = 1; i <= n; ++i) { IRECT b; pre[i] = g.MeasureText(one, (str.substr(0, i) + "|").c_str(), b) - bar; }
+  for (size_t i = 1; i <= n; ++i) { IRECT b; pre[i] = g.MeasureText(one, (str.substr(0, at[i]) + "|").c_str(), b) - bar; }
   float total = pre[n] + spacing * (n ? n - 1 : 0);
   if (total > r.W() && n > 1) {          // too wide: less space between letters, then smaller letters
     spacing = std::max(0.f, (r.W() - pre[n]) / (n - 1));
@@ -46,9 +50,10 @@ inline void DrawSpaced(IGraphics& g, const IText& t, const char* s, const IRECT&
   }
   const float x0 = t.mAlign == EAlign::Near ? r.L : (t.mAlign == EAlign::Far ? r.R - total : r.MW() - total / 2);
   for (size_t i = 0; i < n; ++i) {
-    if (str[i] == ' ') continue;
+    const std::string letter = str.substr(at[i], at[i + 1] - at[i]);
+    if (letter == " ") continue;
     const float x = x0 + pre[i] + spacing * i;
-    g.DrawText(one, str.substr(i, 1).c_str(), IRECT(x, r.T, x + (pre[i + 1] - pre[i]) + 8, r.B));
+    g.DrawText(one, letter.c_str(), IRECT(x, r.T, x + (pre[i + 1] - pre[i]) + 8, r.B));
   }
 }
 

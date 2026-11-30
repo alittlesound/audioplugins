@@ -79,3 +79,27 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - **Effects (Mist, Droplets):** the owner wants MIDI in, so Pitch Follow follows the played note (Root when none is held).
   In AU that means type `aumf` (Logic: MIDI-controlled effect, chosen from the plug-in header's MIDI menu); in config.h
   `PLUG_TYPE 2` and `PLUG_DOES_MIDI_IN 1`. Change `auval -v aumf ...` and the AU test's component type to match.
+
+## Knots (third plug-in, 1.0.1)
+
+- Same setup as Halo. Engine flags from the MPC build matter: `-ffp-contract=off -fwrapv -fno-strict-aliasing`
+  (CMake and `tests/run_tests.sh`). Check each MPC `build.sh` for its own flags before porting.
+- The MPC reference copy includes `<name>_params_mpc.h` (the unchanged MPC header) when the Mac version changes the
+  params header, so the comparison builds the true original.
+- Owner's addition: LFO destination **Decay**: the sweep goes up from the Decay knob's step by Amount x 15 steps
+  (the owner tried a separate start knob first and dropped it). Added at the end of the destination list.
+- `DrawSpaced` splits text into UTF-8 letters (it split bytes before, which dropped "·" and "›").
+- Displays that show what the engine is doing (the model sounding) must fall back to the parameter when that is the
+  same thing: in Logic an idle instrument may not be processed, so engine-reported values go stale.
+- Titillium Web has no "▸" or "→": use "›" and "–". Check new symbols with fontTools before using them.
+- Engine-initiated parameter changes (HOLD let go by All Sound Off) go through an atomic flag and `OnIdle()`.
+
+## Owner's requests after Knots 1.0.1 (apply to every plug-in from now on)
+
+- **Drawer bar chips are on/off buttons** for all plug-ins: a click switches every LFO aimed at that destination off or on
+  (settings kept; sent to the engine as destination "None" while off). One saved, automatable parameter per destination,
+  "LFOs to <dest>", added at the end of the parameter list. Off: chip grey with a line through, squares grey.
+- **Init all** button (top bar, left of WINDOW; second click within 3 s confirms) on Knots and Alloy; not on Halo.
+  Window size and drawer stay.
+- Randomizers must not make wild settings the owner can't trace: Knots' envelope-to-pitch is now seldom and small.
+- Knots' Range has no LFO option on the Mac (it was three octaves down with no DC filter: not useful in a DAW).

@@ -20,17 +20,17 @@
 			<key>type</key>
 			<string>aumu</string>
 			<key>version</key>
-			<integer>65537</integer>
+			<integer>65538</integer>
 		</dict>
 	</array>
 	<key>AudioUnit Version</key>
-	<string>0x00010001</string>
+	<string>0x00010002</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleExecutable</key>
 	<string>Halo</string>
 	<key>CFBundleGetInfoString</key>
-	<string>Halo v1.0.1 Copyright 2026 alittlesound</string>
+	<string>Halo v1.0.2 Copyright 2026 alittlesound</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.alittlesound.audiounit.Halo</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -40,11 +40,11 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.1</string>
+	<string>1.0.2</string>
 	<key>CFBundleSignature</key>
 	<string>HaLo</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.1</string>
+	<string>1.0.2</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSMinimumSystemVersion</key>

@@ -1,0 +1,178 @@
+--- a/braids/analog_oscillator.cc
++++ b/braids/analog_oscillator.cc
+@@ -37,6 +37,12 @@
+ 
+ using namespace stmlib;
+ 
++// [Knots] The module's processor returns 0 for a division by zero (very low pitches in the LFO range reach
++// it); say so explicitly, because elsewhere it is undefined or traps.
++static inline uint32_t Div(uint32_t a, uint32_t b) {
++  return b ? a / b : 0;
++}
++
+ static const size_t kNumZones = 15;
+ 
+ static const uint16_t kHighestNote = 128 * 128;
+@@ -136,7 +142,7 @@
+     }
+     if (sync_out) {
+       if (phase_ < phase_increment) {
+-        *sync_out++ = phase_ / (phase_increment >> 7) + 1;
++        *sync_out++ = Div(phase_, phase_increment >> 7) + 1;
+       } else {
+         *sync_out++ = 0;
+       }
+@@ -147,7 +153,7 @@
+         if (phase_ < pw) {
+           break;
+         }
+-        uint32_t t = (phase_ - pw) / (phase_increment >> 16);
++        uint32_t t = Div(phase_ - pw, phase_increment >> 16);
+         int16_t before = discontinuity_depth_;
+         int16_t after = phase_ >> 18;
+         int16_t discontinuity = after - before;
+@@ -161,7 +167,7 @@
+         }
+         self_reset = false;
+         discontinuity_depth_ = -2048 + (aux_parameter_ >> 2);
+-        uint32_t t = phase_ / (phase_increment >> 16);
++        uint32_t t = Div(phase_, phase_increment >> 16);
+         int16_t before = 16383;
+         int16_t after = discontinuity_depth_;
+         int16_t discontinuity = after - before;
+@@ -231,7 +237,7 @@
+     
+     if (sync_out) {
+       if (phase_ < phase_increment) {
+-        *sync_out++ = phase_ / (phase_increment >> 7) + 1;
++        *sync_out++ = Div(phase_, phase_increment >> 7) + 1;
+       } else {
+         *sync_out++ = 0;
+       }
+@@ -242,7 +248,7 @@
+         if (phase_ < pw) {
+           break;
+         }
+-        uint32_t t = (phase_ - pw) / (phase_increment >> 16);
++        uint32_t t = Div(phase_ - pw, phase_increment >> 16);
+         this_sample += ThisBlepSample(t);
+         next_sample += NextBlepSample(t);
+         high_ = true;
+@@ -252,7 +258,7 @@
+           break;
+         }
+         self_reset = false;
+-        uint32_t t = phase_ / (phase_increment >> 16);
++        uint32_t t = Div(phase_, phase_increment >> 16);
+         this_sample -= ThisBlepSample(t);
+         next_sample -= NextBlepSample(t);
+         high_ = false;
+@@ -310,14 +316,14 @@
+ 
+     if (sync_out) {
+       if (phase_ < phase_increment) {
+-        *sync_out++ = phase_ / (phase_increment >> 7) + 1;
++        *sync_out++ = Div(phase_, phase_increment >> 7) + 1;
+       } else {
+         *sync_out++ = 0;
+       }
+     }
+ 
+     if ((transition_during_reset || !sync_reset) && self_reset) {
+-      uint32_t t = phase_ / (phase_increment >> 16);
++      uint32_t t = Div(phase_, phase_increment >> 16);
+       this_sample -= ThisBlepSample(t);
+       next_sample -= NextBlepSample(t);
+     }
+@@ -380,7 +386,7 @@
+ 
+     if (sync_out) {
+       if (phase_ < phase_increment) {
+-        *sync_out++ = phase_ / (phase_increment >> 7) + 1;
++        *sync_out++ = Div(phase_, phase_increment >> 7) + 1;
+       } else {
+         *sync_out++ = 0;
+       }
+@@ -391,7 +397,7 @@
+         if (phase_ < pw) {
+           break;
+         }
+-        uint32_t t = (phase_ - pw) / (phase_increment >> 16);
++        uint32_t t = Div(phase_ - pw, phase_increment >> 16);
+         this_sample -= ThisBlepSample(t) >> 1;
+         next_sample -= NextBlepSample(t) >> 1;
+         high_ = true;
+@@ -401,7 +407,7 @@
+           break;
+         }
+         self_reset = false;
+-        uint32_t t = phase_ / (phase_increment >> 16);
++        uint32_t t = Div(phase_, phase_increment >> 16);
+         this_sample -= ThisBlepSample(t) >> 1;
+         next_sample -= NextBlepSample(t) >> 1;
+         high_ = false;
+--- a/braids/digital_oscillator.cc
++++ b/braids/digital_oscillator.cc
+@@ -41,6 +41,12 @@
+   
+ using namespace stmlib;
+ 
++// [Knots] The module's processor returns 0 for a division by zero (very low pitches in the LFO range reach
++// it); say so explicitly, because elsewhere it is undefined or traps.
++static inline uint32_t Div(uint32_t a, uint32_t b) {
++  return b ? a / b : 0;
++}
++
+ static const uint16_t kHighestNote = 140 * 128;
+ static const uint16_t kPitchTableStart = 128 * 128;
+ static const uint16_t kOctave = 12 * 128;
+@@ -66,7 +72,8 @@
+   uint32_t b = lut_oscillator_increments[(ref_pitch >> 4) + 1];
+   uint32_t phase_increment = a + \
+       (static_cast<int32_t>(b - a) * (ref_pitch & 0xf) >> 4);
+-  phase_increment >>= num_shifts;
++  // [Knots] A pitch that has wrapped far below zero shifts by 32: the module's processor then yields 0.
++  phase_increment = num_shifts < 32 ? phase_increment >> num_shifts : 0;
+   return phase_increment;
+ }
+ 
+@@ -87,7 +94,8 @@
+   uint32_t a = lut_oscillator_delays[ref_pitch >> 4];
+   uint32_t b = lut_oscillator_delays[(ref_pitch >> 4) + 1];
+   uint32_t delay = a + (static_cast<int32_t>(b - a) * (ref_pitch & 0xf) >> 4);  
+-  delay >>= 12 - num_shifts;
++  // [Knots] Below the lowest table octave the shift goes negative; the module's processor then yields 0.
++  delay = num_shifts <= 12 ? delay >> (12 - num_shifts) : 0;
+   return delay;
+ }
+ 
+@@ -682,7 +690,7 @@
+     next_saw_sample = 0;
+     phase += increment;
+     if (phase < increment) {
+-      uint32_t t = phase / (increment >> 16);
++      uint32_t t = Div(phase, increment >> 16);
+       if (t > 65535) {
+         t = 65535;
+       }
+@@ -1401,7 +1409,8 @@
+   uint16_t jet_delay_fractional = jet_delay & 0xffff;
+   
+   uint16_t breath_intensity = 2100 - (parameter_[0] >> 4);
+-  uint16_t filter_coefficient = lut_flute_body_filter[pitch_ >> 7];
++  // [Knots] The table has 128 entries; above note 127 the original reads past its end.
++  uint16_t filter_coefficient = lut_flute_body_filter[(pitch_ >> 7) < 127 ? pitch_ >> 7 : 127];
+   while (size--) {
+     phase_ += phase_increment_;
+     
+@@ -1634,7 +1643,9 @@
+   uint16_t scan = smoothed_parameter_;
+   const uint8_t* wave_0 = wt_waves + wave_line[previous_parameter_[0] >> 9] * 129;
+   const uint8_t* wave_1 = wt_waves + wave_line[scan >> 10] * 129;
+-  const uint8_t* wave_2 = wt_waves + wave_line[(scan >> 10) + 1] * 129;
++  // [Knots] At the very top of Timbre the original reads one entry past the end of wave_line (whatever happens to
++  // follow it in the module's memory). The last wave is used instead.
++  const uint8_t* wave_2 = wt_waves + wave_line[(scan >> 10) < 63 ? (scan >> 10) + 1 : 63] * 129;
+ 
+   uint16_t smooth_xfade = scan << 6;
+   uint16_t rough_xfade = 0;

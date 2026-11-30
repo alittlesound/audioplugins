@@ -17,12 +17,15 @@ enum EParams {
   kFine, kVelocity, kStrike, kVolume,
   kModel, kVoices,
   kLfoFirst,
-  kNumParams = kLfoFirst + kNumLfos * 6
+  kDestOnFirst = kLfoFirst + kNumLfos * 6,    // LFOs to each destination switched on (1) or off (0); added in 1.0.2
+  kNumParams = kDestOnFirst + DEST_LAST - 1
 };
 static_assert(kVolume == K_VOLUME, "knob parameters follow the engine's knob order");
 
 enum ELfoField { kLfoDest = 0, kLfoShape, kLfoMode, kLfoFollow, kLfoSpeed, kLfoAmount, kLfoFields };
 inline int LfoParam(int lfo, int field) { return kLfoFirst + lfo * kLfoFields + field; }
+inline int DestOnParam(int dest) { return kDestOnFirst + dest - 1; }      // dest 1 .. DEST_LAST - 1
+inline bool IsLfoDest(int idx) { return idx >= kLfoFirst && idx < kDestOnFirst && (idx - kLfoFirst) % kLfoFields == kLfoDest; }
 
 // Engine key for a parameter: "structure", "model", "lfo3_speed" ...
 inline void EngineKey(int idx, char* buf, int len) {
