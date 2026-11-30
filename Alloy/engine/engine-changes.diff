@@ -1,0 +1,14 @@
+--- a/elements/dsp/string.cc
++++ b/elements/dsp/string.cc
+@@ -115,6 +115,11 @@
+   // Crossfade to infinite decay.
+   if (damping_ >= 0.95f) {
+     float to_infinite = 20.0f * (damping_ - 0.95f);
++    // [Alloy] A strong bow with a short Contour pushes damping_ past 1.0, far
++    // enough to take damping_cutoff beyond the end of lut_svf_shift (257
++    // entries). Stop the crossfade where the table ends.
++    to_infinite = min(to_infinite,
++        (255.999f - damping_cutoff) / (128.0f - damping_cutoff));
+     damping_coefficient += to_infinite * (1.0f - damping_coefficient);
+     brightness += to_infinite * (1.0f - brightness);
+     damping_f += to_infinite * (0.4999f - damping_f);

@@ -137,3 +137,14 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   delay mode one time in six, Feedback and Reverb at most 60 %.
 - Heights 880 closed, 1504 open (1200 x 660 / 1128 at 100%).
 - Next: Alloy (16 LFOs, Init all, chips). Then release Mist, Droplets and Alloy together (owner's wish).
+
+## Alloy (sixth plug-in, 1.0.0)
+
+- Instrument, set up like Knots (`aumu AlLy Alts`); engine changes only CreateAt, RenderFloat and the C API. The MPC
+  build used no special float flags for Alloy, so none are used here.
+- Panel: exciter in the module's columns (Contour / Velocity / Strength; Bow; Blow + Flow; Strike + Mallet; the three
+  timbres), resonator on the right (model buttons; Geometry, Brightness, Damping; Position, Space, FM; Coarse, Fine,
+  Volume). Dark Voice changes the hints (`Hint()` in AlloyParams.h). Init all and Randomize all in the top bar.
+- 16 LFOs in two rows of eight compact cards (186 x 296). The chip bar shrinks its text when the chips would not fit.
+- Heights 864 closed, 1488 open (1200 x 648 / 1116 at 100%).
+- Owner's plan: release Mist, Droplets and Alloy together (tags mist-v1.0.0, droplets-v1.0.0, alloy-v1.0.0 on main).

@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.18)
+project(Alloy VERSION 1.0.0 LANGUAGES C CXX)
+
+if(NOT DEFINED IPLUG2_DIR)
+  set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../iPlug2" CACHE PATH "iPlug2 root directory")
+endif()
+
+include(${IPLUG2_DIR}/iPlug2.cmake)
+find_package(iPlug2 REQUIRED)
+
+# ---- the sound engine (Emilie Gillet's elements + stmlib, and the MPC version's panel, LFOs and MIDI) ----
+set(E engine/elements)
+add_library(alloyengine STATIC
+  ${E}/dsp/part.cc ${E}/dsp/voice.cc ${E}/dsp/exciter.cc ${E}/dsp/multistage_envelope.cc ${E}/dsp/ominous_voice.cc
+  ${E}/dsp/resonator.cc ${E}/dsp/string.cc ${E}/dsp/tube.cc ${E}/resources.cc engine/stmlib/dsp/units.cc
+  engine/stmlib/utils/random.cc engine/alloy_engine.cc)
+target_include_directories(alloyengine PUBLIC engine PRIVATE engine/mpc)
+# TEST selects stmlib's portable code (no ARM intrinsics), as in the MPC build.
+target_compile_definitions(alloyengine PUBLIC TEST)
+target_compile_options(alloyengine PRIVATE -O2 -w)
+set_target_properties(alloyengine PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_STANDARD 14)
+
+iplug_add_plugin(${PROJECT_NAME}
+  SOURCES
+    src/Alloy.cpp
+    src/Alloy.h
+    src/AlloyParams.h
+    src/ui/BuildUI.cpp
+    src/ui/BuildUI.h
+    src/ui/Controls.h
+    src/ui/Theme.h
+    config.h
+  RESOURCES
+    resources/fonts/TitilliumWeb-Regular.ttf
+    resources/fonts/TitilliumWeb-SemiBold.ttf
+    resources/fonts/TitilliumWeb-Bold.ttf
+  FORMATS APP VST3 CLAP AU
+  LINK alloyengine
+)
