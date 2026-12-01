@@ -1,0 +1,75 @@
+# One-off check that the Apple signing secrets work: imports the certificate, signs a tiny
+# test program and has Apple notarize it. Nothing is published. Safe to delete afterwards.
+name: Apple signing check
+
+on:
+  push:
+    branches: [ signing-check ]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - name: 1. Are all five secrets there?
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for n in MACOS_CERT_P12 MACOS_CERT_PASSWORD NOTARY_APPLE_ID NOTARY_APP_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!n}" ]; then echo "MISSING: $n"; missing=1; else echo "found: $n"; fi
+          done
+          [ ${#APPLE_TEAM_ID} -eq 10 ] && echo "APPLE_TEAM_ID has 10 characters" || { echo "APPLE_TEAM_ID should be 10 characters, it has ${#APPLE_TEAM_ID}"; missing=1; }
+          case "$NOTARY_APPLE_ID" in *@*) echo "NOTARY_APPLE_ID looks like an email address";; *) echo "NOTARY_APPLE_ID does not look like an email address"; missing=1;; esac
+          exit $missing
+
+      - name: 2. Does the certificate open, and is it Developer ID Application for this team?
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KC="$RUNNER_TEMP/signing.keychain-db"; KCPW="$(uuidgen)"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12" || { echo "MACOS_CERT_P12 is not valid base64 text"; exit 1; }
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          if ! security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign; then
+            echo "The certificate did not open: MACOS_CERT_PASSWORD is probably wrong, or MACOS_CERT_P12 is not the exported .p12"; exit 1
+          fi
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          ids="$(security find-identity -v -p codesigning "$KC")"
+          echo "$ids"
+          echo "$ids" | grep -q "Developer ID Application" || { echo "No 'Developer ID Application' identity with its private key in the .p12"; exit 1; }
+          echo "$ids" | grep -q "($APPLE_TEAM_ID)" && echo "Team ID matches APPLE_TEAM_ID" || { echo "The certificate's team does not match APPLE_TEAM_ID"; exit 1; }
+          echo "SIGN_ID=$(echo "$ids" | grep -o '"Developer ID Application[^"]*"' | head -1 | tr -d '"')" >> "$GITHUB_ENV"
+
+      - name: 3. Sign a test program and have Apple notarize it
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          printf '#include <stdio.h>\nint main(void){puts("signing test");return 0;}\n' > hello.c
+          clang -arch arm64 -arch x86_64 -o signing-test hello.c
+          codesign --force --options runtime --timestamp --sign "$SIGN_ID" signing-test
+          codesign --verify --strict --verbose=2 signing-test
+          ditto -c -k signing-test signing-test.zip
+          xcrun notarytool submit signing-test.zip --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_APP_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID" --wait --timeout 30m --output-format json > result.json || true
+          cat result.json
+          grep -q '"status" *: *"Accepted"' result.json && echo "NOTARIZATION ACCEPTED - signing is set up correctly" || {
+            echo "Notarization did not succeed. If it says the credentials are invalid, check NOTARY_APPLE_ID, NOTARY_APP_PASSWORD and APPLE_TEAM_ID."
+            id=$(grep -o '"id" *: *"[^"]*"' result.json | head -1 | cut -d'"' -f4)
+            [ -n "$id" ] && xcrun notarytool log "$id" --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+            exit 1; }
+
+      - name: Clean up
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
