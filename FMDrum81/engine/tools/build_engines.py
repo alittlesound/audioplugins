@@ -120,7 +120,7 @@ def build_windows(a):
              '-I' + os.path.join(ROOT, 'port', 'include'), '-I' + os.path.join(ROOT, 'firmware', 'Inc')]
     os.makedirs(a.out, exist_ok=True)
     odir = os.path.join(a.out, 'obj_win'); os.makedirs(odir, exist_ok=True)
-    srcs = srcs_list()
+    srcs = srcs_list() + ['port/src/fmd_hostfs_win.c']
     jobs = os.cpu_count() or 4
     def compile_one(args):
         src, obj, extra = args

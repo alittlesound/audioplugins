@@ -162,7 +162,8 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   its own names, and packs all copies plus LLVM's `clang_rt.builtins` (the half-float helpers the reverb needs) into
   `fmd_engines_win.lib`. MSVC-ABI compilers don't emit a C `inline` function that only other files call, so
   `setDistortionShape` lost its `__inline` under `FMD_DESKTOP`.
-- The engine's file access (`engine/port/src/fmd_ff.c`) has a Windows branch: UTF-8 paths through the wide-character
+- The engine's file access (`engine/port/src/fmd_ff.c`) has a Windows branch; the Win32 calls are in `fmd_hostfs_win.c`
+  (`<windows.h>` clashes with the FatFs type names): UTF-8 paths through the wide-character
   API, `FindFirstFileW` for folder listings, a small wildcard matcher instead of `fnmatch`. Data folder:
   `%APPDATA%\FMDrum81`.
 - `tests/clap_win_test.cpp` is the Windows counterpart of `au_gui_test.mm`: loads the CLAP, plays notes and fails on

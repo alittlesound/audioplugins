@@ -1,52 +1,31 @@
 /* FMDrum81 desktop port: FatFs subset on stdio. SPDX-License-Identifier: GPL-3.0-only */
 #define _GNU_SOURCE
 #ifdef _WIN32
-/* Windows: paths are UTF-8 (as iPlug2 hands them over) and go through the wide-character API,
- * so folders and files with non-ASCII names work. */
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <wchar.h>
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <direct.h>
-#include <io.h>
-#include <ctype.h>
-typedef struct { HANDLE h; WIN32_FIND_DATAW fd; int pending; } HostDir;
+/* Windows: the calls live in fmd_hostfs_win.c, because <windows.h> clashes with the FatFs type names.
+ * Paths are UTF-8 (as iPlug2 hands them over) and go through the wide-character API there. */
+typedef struct FmdHostDir HostDir;
 #include "ff.h"
 #include <string.h>
 #include <stdlib.h>
-#ifndef S_ISDIR
-#define S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
-#endif
-typedef struct _stat64 host_stat_t;
-static int to_wide(const char* s, wchar_t* w, int n) { return MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n) > 0; }
-static FILE* host_fopen(const char* p, const char* m)
-{
-    wchar_t wp[1400], wm[8]; if (!to_wide(p, wp, 1400) || !to_wide(m, wm, 8)) return NULL;
-    return _wfopen(wp, wm);
-}
-static int host_stat(const char* p, host_stat_t* st) { wchar_t wp[1400]; return to_wide(p, wp, 1400) ? _wstat64(wp, st) : -1; }
-static int host_mkdir(const char* p) { wchar_t wp[1400]; return to_wide(p, wp, 1400) ? _wmkdir(wp) : -1; }
-static int host_unlink(const char* p) { wchar_t wp[1400]; return to_wide(p, wp, 1400) ? _wunlink(wp) : -1; }
-static int host_rmdir(const char* p) { wchar_t wp[1400]; return to_wide(p, wp, 1400) ? _wrmdir(wp) : -1; }
-static HostDir* host_opendir(const char* p)
-{
-    wchar_t wp[1400]; char pat[1410]; snprintf(pat, sizeof pat, "%s/*", p);
-    if (!to_wide(pat, wp, 1400)) return NULL;
-    HostDir* d = (HostDir*)calloc(1, sizeof(HostDir)); if (!d) return NULL;
-    d->h = FindFirstFileW(wp, &d->fd);
-    if (d->h == INVALID_HANDLE_VALUE) { free(d); return NULL; }
-    d->pending = 1; return d;
-}
-/* next entry name as UTF-8 into buf; 0 when there are no more */
-static int host_readdir(HostDir* d, char* buf, int n)
-{
-    if (!d->pending && !FindNextFileW(d->h, &d->fd)) return 0;
-    d->pending = 0;
-    if (WideCharToMultiByte(CP_UTF8, 0, d->fd.cFileName, -1, buf, n, NULL, NULL) <= 0) snprintf(buf, n, "?");
-    return 1;
-}
-static void host_closedir(HostDir* d) { FindClose(d->h); free(d); }
+#include <ctype.h>
+typedef struct { long long st_size; int st_mode; } host_stat_t;   /* st_mode: 1 = folder */
+#define S_ISDIR(m) ((m) & 1)
+FILE* fmd_host_fopen(const char* path, const char* mode);
+int fmd_host_stat(const char* path, long long* size, int* isDir);
+int fmd_host_mkdir(const char* path);
+int fmd_host_unlink(const char* path);
+int fmd_host_rmdir(const char* path);
+HostDir* fmd_host_opendir(const char* path);
+int fmd_host_readdir(HostDir* d, char* buf, int n);
+void fmd_host_closedir(HostDir* d);
+#define host_fopen fmd_host_fopen
+static int host_stat(const char* p, host_stat_t* st) { return fmd_host_stat(p, &st->st_size, &st->st_mode); }
+#define host_mkdir fmd_host_mkdir
+#define host_unlink fmd_host_unlink
+#define host_rmdir fmd_host_rmdir
+#define host_opendir fmd_host_opendir
+#define host_readdir fmd_host_readdir
+#define host_closedir fmd_host_closedir
 /* case-insensitive wildcard match ('*' and '?'), the subset of fnmatch(FNM_CASEFOLD) the firmware uses */
 static int host_match(const char* pat, const char* s)
 {
