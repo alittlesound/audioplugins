@@ -269,10 +269,10 @@ void EngineHost::Process(T** outs, int nOutChans, int nFrames, const HostTime& t
   }
   if (mSnapReq.load() == 1) { mSnapLen = mApi->stateSave(mSnapBuf.data(), (int)mSnapBuf.size()); mSnapReq = 2; }
   auto has = [&](int c) { return c < nOutChans && outs[c] != nullptr; };
-  const bool aux = has(8) && has(9);
+  const bool aux = has(14) && has(15);
   if (aux != mAuxAvail) { mApi->setAuxAvailable(aux); mAuxAvail = aux; }
   int direct = 0;
-  for (int v = 0; v < FMD_NUM_VOICES; v++) if (has(2 + v)) direct |= 1 << v;
+  for (int v = 0; v < FMD_NUM_VOICES; v++) if (has(2 + 2 * v) && has(3 + 2 * v)) direct |= 1 << v;
   if (direct != mDirectMask) { mApi->setDirectAvailable(direct); mDirectMask = direct; }
   const int nOut = std::min(nOutChans, kOutChans);
 

@@ -22,7 +22,7 @@ public:
   void Draw(IGraphics& g) override {
     g.FillRoundRect(mFill, mRECT, mRadius);
     g.DrawRoundRect(mBorder, mRECT, mRadius);
-    if (!mTitle.empty()) g.DrawText(Txt(mTitleSize, mTitleColor, EAlign::Near), mTitle.c_str(), IRECT(mRECT.L + 10, mRECT.T + 4, mRECT.R - 40, mRECT.T + 26));
+    if (!mTitle.empty()) DrawFit(g, Txt(mTitleSize, mTitleColor, EAlign::Near), mTitle.c_str(), IRECT(mRECT.L + 10, mRECT.T + 4, mRECT.R - 40, mRECT.T + 26));
   }
   void SetTitle(const char* t) { mTitle = t; SetDirty(false); }
 private:
@@ -30,10 +30,19 @@ private:
 };
 
 // Text drawn from a function each frame (names, positions, status).
+// Fixed text (instead of iPlug2's ITextControl, so it gets the small-size boost and fitting).
+class Label : public IControl {
+public:
+  Label(const IRECT& r, const char* s, const IText& t) : IControl(r), mS(s) { mText = t; mIgnoreMouse = true; }
+  void Draw(IGraphics& g) override { DrawFit(g, mText, mS.c_str(), mRECT); }
+private:
+  std::string mS;
+};
+
 class DynText : public IControl {
 public:
   DynText(const IRECT& r, std::function<std::string()> f, const IText& t) : IControl(r), mF(std::move(f)) { mText = t; mIgnoreMouse = true; }
-  void Draw(IGraphics& g) override { const std::string s = mF(); g.DrawText(mText, s.c_str(), mRECT); }
+  void Draw(IGraphics& g) override { const std::string s = mF(); DrawFit(g, mText, s.c_str(), mRECT); }
   bool IsDirty() override { const std::string s = mF(); if (s != mLast) { mLast = s; return true; } return IControl::IsDirty(); }
 private:
   std::function<std::string()> mF; std::string mLast;
@@ -78,7 +87,7 @@ public:
       for (int i = 0; i < 2; i++) for (int j = 0; j < 3; j++) g.FillCircle(kRed, ir.L + 3 + i * 5, ir.MH() - 5 + j * 5, 1.3f);
       tr.L = ir.R;
     }
-    if (!mLabel.empty()) g.DrawText(Txt(mSize, on ? kBg : (mIcon == Icon::Grip ? kRedText : kText)), mLabel.c_str(), tr);
+    if (!mLabel.empty()) DrawFit(g, Txt(mSize, on ? kBg : (mIcon == Icon::Grip ? kRedText : kText)), mLabel.c_str(), tr);
   }
   bool IsDirty() override { const bool on = mIsOn && mIsOn(); if (on != mWasOn) { mWasOn = on; return true; } return IControl::IsDirty(); }
   void OnMouseDown(float x, float y, const IMouseMod& mod) override { if (mAction) mAction(this); SetDirty(false); }
@@ -99,7 +108,7 @@ public:
     mLabel = mLabelF ? mLabelF() : "";
     g.FillRoundRect(kWell, mRECT, 6.f);
     g.DrawRoundRect(mMouseIsOver ? kBorderHi : kBorder, mRECT, 6.f);
-    g.DrawText(Txt(mSize, kText, EAlign::Near), mLabel.c_str(), mRECT.GetPadded(-9, 0, -16, 0));
+    DrawFit(g, Txt(mSize, kText, EAlign::Near), mLabel.c_str(), mRECT.GetPadded(-9, 0, -16, 0));
     g.FillTriangle(kMuted, mRECT.R - 13, mRECT.MH() - 2, mRECT.R - 7, mRECT.MH() - 2, mRECT.R - 10, mRECT.MH() + 2);
   }
   bool IsDirty() override { const std::string l = mLabelF ? mLabelF() : ""; if (l != mLabel) return true; return Button::IsDirty(); }
@@ -132,9 +141,9 @@ public:
     else if (v > 0.001) g.DrawArc(mAccent, cx, cy, rad, -135.f, va, nullptr, 3.5f);
     const float a = (float)((-135.0 + 270.0 * v) * M_PI / 180.0);
     g.DrawLine(kText, cx, cy, cx + std::sin(a) * (rad - 4), cy - std::cos(a) * (rad - 4), nullptr, 2.4f);
-    g.DrawText(Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L, cy + rad + 4, mRECT.R, cy + rad + 19));
+    DrawFit(g, Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L, cy + rad + 4, mRECT.R, cy + rad + 19));
     WDL_String s; if (GetParam()) GetParam()->GetDisplay(s);
-    g.DrawText(Txt(9.f, kMuted), s.Get(), IRECT(mRECT.L, cy + rad + 18, mRECT.R, cy + rad + 33));
+    DrawFit(g, Txt(9.f, kMuted), s.Get(), IRECT(mRECT.L, cy + rad + 18, mRECT.R, cy + rad + 33));
   }
   void OnMouseDblClick(float x, float y, const IMouseMod& mod) override { SetValueToDefault(); }
 private:
@@ -164,8 +173,8 @@ public:
     g.FillRoundRect(kWell, box, 5.f);
     g.DrawRoundRect(mMouseIsOver ? kBorderHi : kBorder, box, 5.f);
     WDL_String s; if (GetParam()) GetParam()->GetDisplay(s);
-    g.DrawText(Txt(10.f, kText), s.Get(), box.GetPadded(-3, 0, -3, 0));
-    if (!mLabel.empty()) g.DrawText(Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L - 2, box.B + 2, mRECT.R + 2, box.B + 18));
+    DrawFit(g, Txt(10.f, kText), s.Get(), box.GetPadded(-3, 0, -3, 0));
+    if (!mLabel.empty()) DrawFit(g, Txt(10.f, kTextDim), mLabel.c_str(), IRECT(mRECT.L - 2, box.B + 2, mRECT.R + 2, box.B + 18));
   }
   void OnMouseDown(float x, float y, const IMouseMod& mod) override {
     const IParam* p = GetParam(); if (!p) return;
@@ -247,13 +256,13 @@ public:
     IRECT box = mRECT;
     if (!mS.label.empty() && mS.labelLeft) {
       box = IRECT(mRECT.R - mS.boxW, mRECT.T, mRECT.R, mRECT.B);
-      g.DrawText(Txt(10.f, kMuted, EAlign::Far), mS.label.c_str(), IRECT(mRECT.L, mRECT.T, box.L - 4, mRECT.B));
+      DrawFit(g, Txt(10.f, kMuted, EAlign::Far), mS.label.c_str(), IRECT(mRECT.L, mRECT.T, box.L - 4, mRECT.B));
     }
     g.FillRoundRect(kWell, box, 5.f);
     g.DrawRoundRect(mMouseIsOver ? kBorderHi : kBorder, box, 5.f);
     const int v = mS.get ? mS.get() : 0;
     const std::string t = mS.text ? mS.text(v) : std::to_string(v);
-    g.DrawText(Txt(10.f), t.c_str(), box.GetPadded(-2, 0, -2, 0));
+    DrawFit(g, Txt(10.f), t.c_str(), box.GetPadded(-2, 0, -2, 0));
   }
   bool IsDirty() override { const int v = mS.get ? mS.get() : 0; if (v != mLast) { mLast = v; return true; } return IControl::IsDirty(); }
   void OnMouseDown(float x, float y, const IMouseMod& mod) override {
@@ -292,7 +301,7 @@ public:
     const double v = mGet();
     g.FillRoundRect(kRed, IRECT(tr.L, tr.T, tr.L + (float)v * tr.W(), tr.B), 3.f);
     char b[16]; snprintf(b, sizeof b, "%d%%", (int)std::lround(v * 100));
-    g.DrawText(Txt(10.f), b, IRECT(tr.R + 2, mRECT.T, mRECT.R, mRECT.B));
+    DrawFit(g, Txt(10.f), b, IRECT(tr.R + 2, mRECT.T, mRECT.R, mRECT.B));
   }
   void OnMouseDown(float x, float y, const IMouseMod& m) override { Upd(x); }
   void OnMouseDrag(float x, float y, float, float, const IMouseMod&) override { Upd(x); }

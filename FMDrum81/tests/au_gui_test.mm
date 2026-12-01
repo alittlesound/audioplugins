@@ -20,25 +20,36 @@ int main(int argc, char** argv)
     AudioUnit au = nullptr;
     OSStatus e = AudioComponentInstanceNew(c, &au);
     printf("instance: %d\n", (int)e); if (e) return 1;
+    UInt32 sz = 0;
     UInt32 maxFrames = 512; AudioUnitSetProperty(au, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &maxFrames, sizeof maxFrames);
     e = AudioUnitInitialize(au); printf("initialize: %d\n", (int)e); if (e) return 1;
 
-    // render one second
+    // render one second from every output bus, the way a host pulls a multi-output instrument
+    UInt32 nBuses = 1; sz = sizeof nBuses;
+    AudioUnitGetProperty(au, kAudioUnitProperty_ElementCount, kAudioUnitScope_Output, 0, &nBuses, &sz);
+    printf("output buses: %u\n", (unsigned)nBuses);
+    for (UInt32 bus = 0; bus < nBuses; bus++) {
+      AudioStreamBasicDescription f = {}; UInt32 fsz = sizeof f;
+      AudioUnitGetProperty(au, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, bus, &f, &fsz);
+      printf("  bus %u: %u channels\n", (unsigned)bus, (unsigned)f.mChannelsPerFrame);
+    }
     static float L[512], R[512];
     struct { AudioBufferList list; AudioBuffer second; } abl;
     AudioTimeStamp ts = {}; ts.mFlags = kAudioTimeStampSampleTimeValid;
     for (int i = 0; i < 94; i++) {
-      abl.list.mNumberBuffers = 2;
-      abl.list.mBuffers[0] = { 1, sizeof L, L }; abl.second = { 1, sizeof R, R };
-      AudioUnitRenderActionFlags fl = 0;
-      e = AudioUnitRender(au, &fl, &ts, 0, 512, &abl.list);
-      if (e) { printf("FAIL: render %d\n", (int)e); return 1; }
+      for (UInt32 bus = 0; bus < nBuses; bus++) {
+        abl.list.mNumberBuffers = 2;
+        abl.list.mBuffers[0] = { 1, sizeof L, L }; abl.second = { 1, sizeof R, R };
+        AudioUnitRenderActionFlags fl = 0;
+        e = AudioUnitRender(au, &fl, &ts, bus, 512, &abl.list);
+        if (e) { printf("FAIL: render bus %u: %d\n", (unsigned)bus, (int)e); return 1; }
+      }
       ts.mSampleTime += 512;
     }
     printf("render: ok\n");
 
     // the editor, as Logic gets it
-    AudioUnitCocoaViewInfo vi; UInt32 sz = sizeof vi;
+    AudioUnitCocoaViewInfo vi; sz = sizeof vi;
     e = AudioUnitGetProperty(au, kAudioUnitProperty_CocoaUI, kAudioUnitScope_Global, 0, &vi, &sz);
     if (e) { printf("FAIL: no CocoaUI property (%d)\n", (int)e); return 1; }
     NSURL* url = (__bridge NSURL*)vi.mCocoaAUViewBundleLocation;
@@ -52,6 +63,10 @@ int main(int argc, char** argv)
     if (!v) { printf("FAIL: the AU returned no editor view\n"); return 1; }
     printf("view: %.0f x %.0f\n", v.frame.size.width, v.frame.size.height);
     if (v.frame.size.width < 100 || v.frame.size.height < 100) { printf("FAIL: editor view has no size\n"); return 1; }
+    if (argc > 2) {   // expected size, e.g. 1200x750 for "100%"
+      int ew = 0, eh = 0; sscanf(argv[2], "%dx%d", &ew, &eh);
+      if ((int)v.frame.size.width != ew || (int)v.frame.size.height != eh) { printf("FAIL: editor is not %dx%d\n", ew, eh); return 1; }
+    }
 
     NSWindow* w = [[NSWindow alloc] initWithContentRect:v.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     [w setContentView:v];

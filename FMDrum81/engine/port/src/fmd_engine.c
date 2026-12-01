@@ -55,7 +55,7 @@ void fmd_engine_render(float* outMainL, float* outMainR, float* outAuxL, float* 
     }
 }
 
-/* FMD_NUM_OUT_CHANS channels: 0-1 main, 2-7 voice 1-6 direct (mono), 8-9 aux (St2); any may be NULL. */
+/* FMD_NUM_OUT_CHANS channels: 0-1 main, 2-13 voice 1-6 direct (a stereo pair each), 14-15 aux (St2); any may be NULL. */
 void fmd_engine_renderOuts(float** outs)
 {
     renderBlock();
@@ -63,13 +63,15 @@ void fmd_engine_renderOuts(float** outs)
     for (int i = 0; i < FMD_BLOCK; i++) {
         if (outs[0]) outs[0][i] = g_out2[2 * i] * k;
         if (outs[1]) outs[1][i] = g_out2[2 * i + 1] * k;
-        if (outs[8]) outs[8][i] = g_out1[2 * i] * k;
-        if (outs[9]) outs[9][i] = g_out1[2 * i + 1] * k;
+        if (outs[14]) outs[14][i] = g_out1[2 * i] * k;
+        if (outs[15]) outs[15][i] = g_out1[2 * i + 1] * k;
     }
     for (int v = 0; v < 6; v++) {
-        float* o = outs[2 + v]; if (!o) continue;
         const int16_t* src = fmd_fxbuses_direct(v);
-        for (int i = 0; i < FMD_BLOCK; i++) o[i] = src[i] * k;
+        for (int c = 0; c < 2; c++) {
+            float* o = outs[2 + 2 * v + c]; if (!o) continue;
+            for (int i = 0; i < FMD_BLOCK; i++) o[i] = src[2 * i + c] * k;
+        }
     }
 }
 
