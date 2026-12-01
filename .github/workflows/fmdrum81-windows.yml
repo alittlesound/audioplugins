@@ -85,9 +85,19 @@ jobs:
           Copy-Item mesa\x64\*.dll testhost\
           cl /nologo /EHsc /std:c++17 /O2 /MT /D_CRT_SECURE_NO_WARNINGS -IiPlug2\Dependencies\IPlug\CLAP_SDK\include FMDrum81\tests\clap_win_test.cpp user32.lib gdi32.lib "/Fe:testhost\clap_win_test.exe" /Fotesthost\
           if ($LASTEXITCODE) { exit 1 }
+          try { Set-DisplayResolution -Width 1920 -Height 1200 -Force } catch { Write-Host "could not change the screen size: $_" }
           $env:GALLIUM_DRIVER = "llvmpipe"
           & testhost\clap_win_test.exe "$PWD\build\out\FMDrum81.clap" "$PWD\editor-windows.bmp"
           if ($LASTEXITCODE) { exit 1 }
+
+      - name: Screenshot into the log (temporary)
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path editor-windows.bmp) {
+            magick editor-windows.bmp -resize 60% -colors 256 editor-small.png
+            Write-Host "SHOT-BEGIN"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("editor-small.png")) -split '(.{4000})' | Where-Object { $_ } | ForEach-Object { Write-Host "SHOT:$_" }; Write-Host "SHOT-END"
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
