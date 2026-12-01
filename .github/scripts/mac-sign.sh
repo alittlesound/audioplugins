@@ -68,17 +68,38 @@ notarize)
   zip="$RUNNER_TEMP/$name-notarize.zip"; dir="$RUNNER_TEMP/$name-notarize"
   rm -rf "$dir" && mkdir -p "$dir" && cp -R "$@" "$dir/"
   ditto -c -k --keepParent "$dir" "$zip"
-  xcrun notarytool submit "$zip" $(notary_args) --wait --timeout 60m --output-format json > "$RUNNER_TEMP/notary.json" || true
-  cat "$RUNNER_TEMP/notary.json"; echo
-  sub="$(grep -o '"id" *: *"[^"]*"' "$RUNNER_TEMP/notary.json" | head -1 | cut -d'"' -f4 || true)"
-  if ! grep -q '"status" *: *"Accepted"' "$RUNNER_TEMP/notary.json"; then
-    echo "Apple did not accept the plug-ins."
-    [ -n "$sub" ] && xcrun notarytool log "$sub" $(notary_args) || true
+  # submit (retried if the upload itself fails), then wait for the verdict; a dropped connection
+  # while waiting is retried against the same submission instead of failing the build
+  sub=""
+  for try in 1 2 3; do
+    out="$(xcrun notarytool submit "$zip" $(notary_args) --output-format json 2>&1)" || true
+    echo "$out"
+    sub="$(echo "$out" | grep -o '"id" *: *"[^"]*"' | head -1 | cut -d'"' -f4 || true)"
+    [ -n "$sub" ] && break
+    echo "upload attempt $try failed, retrying in 30 s"; sleep 30
+  done
+  [ -n "$sub" ] || { echo "Could not upload to Apple."; exit 1; }
+  echo "Submission $sub uploaded; waiting for Apple (first submissions from a new account can take 30+ minutes)."
+  status=""; deadline=$(( $(date +%s) + 90 * 60 ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    info="$(xcrun notarytool info "$sub" $(notary_args) --output-format json 2>&1)" || true
+    status="$(echo "$info" | grep -o '"status" *: *"[^"]*"' | head -1 | cut -d'"' -f4 || true)"
+    case "$status" in
+      Accepted|Invalid|Rejected) break ;;
+      "") echo "$(date +%H:%M) could not reach Apple, trying again" ;;
+      *) echo "$(date +%H:%M) $status" ;;
+    esac
+    sleep 30
+  done
+  echo "Apple's verdict: ${status:-none}"
+  if [ "$status" != "Accepted" ]; then
+    echo "Apple did not accept the plug-ins (or did not answer within 90 minutes)."
+    xcrun notarytool log "$sub" $(notary_args) || true
     exit 1
   fi
   [ -n "$sub" ] && xcrun notarytool log "$sub" $(notary_args) | grep -i '"issues"' -A3 || true
   for b in "$@"; do
-    xcrun stapler staple "$b"
+    for t in 1 2 3; do xcrun stapler staple "$b" && break; [ $t = 3 ] && exit 1; echo "stapling failed, retrying"; sleep 20; done
     xcrun stapler validate "$b"
     codesign --verify --deep --strict "$b"
     spctl --assess --type install --verbose=2 "$b" 2>&1 || echo "(spctl gave no verdict for this bundle type)"

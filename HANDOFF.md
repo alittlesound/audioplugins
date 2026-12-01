@@ -11,7 +11,8 @@ This is the starting point for the next project: Mac versions of the plug-ins fi
   through `.github/scripts/mac-sign.sh`. Secrets: `MACOS_CERT_P12`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`,
   `NOTARY_APP_PASSWORD` (an app-specific password; App Store Connect API keys were not available to the new account),
   `APPLE_TEAM_ID`. Without the secrets the script falls back to ad hoc signing. The first notarization from the new
-  account took about 30 minutes; the script waits up to 60. Releases made before this were not notarized.
+  account took about 30 minutes; the script polls Apple for up to 90 minutes and survives dropped connections
+  (one `notarytool --wait` lost its connection mid-wait). Releases made before this were not notarized.
 
 ## Working rules (from the owner)
 
