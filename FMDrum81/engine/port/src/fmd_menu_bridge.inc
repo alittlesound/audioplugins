@@ -165,6 +165,8 @@ void fmd_param_text(int paramNr, char* out, int n)
 }
 
 /* Target name for LFO, velocity and lock destinations: "<category> <long name>". */
+int fmd_modTargetParam(int idx) { return (idx >= 0 && idx < getNumModTargets()) ? (int)modTargets[idx].param : 0; }
+
 void fmd_modTargetName(int idx, char* out, int n)
 {
     if (idx < 0 || idx >= getNumModTargets() || modTargets[idx].param == PAR_NONE) { snprintf(out, (size_t)n, "off"); return; }

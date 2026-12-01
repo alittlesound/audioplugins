@@ -260,6 +260,7 @@ static float api_voicePeak(int v)
 }
 extern float fmd_masterPeak[2];
 static float api_masterPeak(int ch) { if (ch < 0 || ch > 1) return 0.f; const float p = fmd_masterPeak[ch]; fmd_masterPeak[ch] = 0.f; return p; }
+int fmd_modTargetParam(int idx); /* in the menu bridge */
 static void api_setDirectAvailable(int on) { fmd_fxbuses_setDirectAvailable(on); }
 static int api_importKit(const char* path, int slot) { return fmd_fileImportKit(path, slot, g_dataRoot); }
 static int api_exportKit(const char* path, int slot) { return fmd_fileExportKit(path, slot, g_dataRoot); }
@@ -279,5 +280,5 @@ __attribute__((visibility("default"))) const FmdApi FMD_API_NAME = {
     api_stateSize, api_stateSave, api_stateLoad,
     api_importKit, api_exportKit,
     api_voicePeak,
-    fmd_engine_renderOuts, api_setDirectAvailable, api_masterPeak,
+    fmd_engine_renderOuts, api_setDirectAvailable, api_masterPeak, fmd_modTargetParam,
 };

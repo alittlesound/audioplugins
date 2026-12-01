@@ -84,6 +84,11 @@ static void s_fx1CompAll(void) { compSettings(-1); A->setParam(PAR_AUDIO_OUT1, F
 static void s_masterOff(void) { A->setParam(FMD_XPAR_MASTER_VOL, 0); }
 static void s_masterUp(void) { A->setParam(FMD_XPAR_MASTER_VOL, 127); }
 
+static void s_direct4(void) { A->setParam(PAR_AUDIO_OUT4, FMD_OUT_DIRECT); }
+static void s_direct4Send(void) { s_direct4(); delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); A->setParam(FMD_XPAR_SEND_LEVEL(3), 127); }
+static void s_direct4Only(void) { s_direct4(); delaySettings(-1); A->setParam(FMD_XPAR_BUS_MODE(0), 1); }
+static void s_direct4MasterOff(void) { s_direct4(); A->setParam(FMD_XPAR_MASTER_VOL, 0); }
+
 static Buf r1, r2, r3;
 int main(void)
 {
@@ -122,6 +127,19 @@ int main(void)
     CHECK(we > 1e-3 && maxd < 2e-4, "send is not dry + wet (diff %g)", maxd);
     scenario(s_dry, 1, &r1);
 
+    /* 4. own outputs: voice 4 on its stereo pair (channels 8/9) only; without that pair it plays on main */
+    scenario(s_dry, 1, &r1);
+    scenario(s_direct4, 1, &r2);
+    CHECK(energy(&r2, 8, 9) > 1e-3, "own output of voice 4 silent");
+    for (int c = 2; c <= 15; c++) if (c != 8 && c != 9) CHECK(energy(&r2, c, c) == 0, "channel %d not silent", c);
+    scenario(s_direct4, 0, &r3);
+    CHECK(memcmp(r1, r3, sizeof(Buf)) == 0, "own-output fallback differs from St1");
+    scenario(s_direct4Send, 1, &r1); scenario(s_direct4Only, 1, &r3);
+    CHECK(memcmp(r1, r3, sizeof(Buf)) == 0, "a voice on its own output still feeds its send");
+    scenario(s_direct4MasterOff, 1, &r1);
+    double dd = 0; for (int b = 0; b < NB; b++) for (int c = 8; c <= 9; c++) for (int i = 0; i < 64; i++) dd += fabs(r1[b][c][i] - r2[b][c][i]);
+    CHECK(dd == 0, "the master fader changed a voice's own output");
+
     /* 6. master channel: the master compressor on the main mix = FX1's compressor with every voice inserted */
     scenario(s_masterComp, 1, &r1); scenario(s_fx1CompAll, 1, &r2);
     CHECK(memcmp(r1, r2, sizeof(Buf)) == 0, "master insert differs from the same effect on FX1");
@@ -150,7 +168,7 @@ int main(void)
     A->paramTextFor(FMD_XPAR_MASTER_VOL, 100, t, 32); CHECK(strcmp(t, "+0.0 dB") == 0, "master text %s", t);
     A->paramTextFor(PAR_AUDIO_OUT1, FMD_OUT_FX4, t, 32); CHECK(strcmp(t, "FX4") == 0, "out name %s", t);
     A->paramTextFor(FMD_XPAR_SEND_BUS(0), 2, t, 32); CHECK(strcmp(t, "FX3") == 0, "send bus name %s", t);
-    int lo, hi; A->paramRange(PAR_AUDIO_OUT1, &lo, &hi); CHECK(hi == FMD_OUT_FX4, "out range %d", hi);
+    int lo, hi; A->paramRange(PAR_AUDIO_OUT1, &lo, &hi); CHECK(hi == FMD_OUT_DIRECT, "out range %d", hi);
     A->paramRange(FMD_XPAR_BUS(2, FMD_BF_TYPE), &lo, &hi); CHECK(hi == 4, "fx2 type range %d", hi);
     free(buf);
 

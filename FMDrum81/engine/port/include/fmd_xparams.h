@@ -33,8 +33,8 @@ enum {
 /* voice outputs: the firmware's 0-5 (St1, St2, L1, R1, L2, R2), then */
 #define FMD_OUT_FX1 6 /* the firmware's "FX" */
 #define FMD_OUT_FX4 9
-#define FMD_OUT_DIRECT 10 /* the voice's own mono output (plugin outputs 3-8) */
+#define FMD_OUT_DIRECT 10 /* the voice's own stereo output (plugin outputs 3/4 ... 13/14) */
 
-#define FMD_NUM_OUT_CHANS 10 /* main L/R, voice 1-6 direct (mono), aux L/R (the firmware's St2) */
+#define FMD_NUM_OUT_CHANS 16 /* main L/R, voice 1-6 direct (a stereo pair each), aux L/R (the firmware's St2) */
 
 #endif

@@ -7,8 +7,10 @@
 #include <cstdio>
 #include <string>
 #include <filesystem>
+#include <cmath>
 #if IPLUG_EDITOR
 #include "ui/BuildUI.h"
+#include "ui/Theme.h"
 #endif
 
 using namespace fmd;
@@ -84,7 +86,7 @@ void FMDrum81::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   t.looping = mTimeInfo.mTransportLoopEnabled;
   t.loopStart = mTimeInfo.mCycleStart;
   t.loopEnd = mTimeInfo.mCycleEnd;
-  // one stereo output (the engine can feed more channels; they stay unconnected and play on main)
+  // main + six voice pairs; a voice whose pair the host does not connect plays on main
   const int nCh = std::min(MaxNChannels(ERoute::kOutput), (int)EngineHost::kOutChans);
   sample* outs[EngineHost::kOutChans] = {};
   for (int c = 0; c < nCh; c++) outs[c] = (c < 2 || IsChannelConnected(ERoute::kOutput, c)) ? outputs[c] : nullptr;
@@ -115,7 +117,8 @@ void FMDrum81::OnParamChange(int paramIdx)
 
 void FMDrum81::GetBusName(ERoute direction, int busIdx, int nBuses, WDL_String& str) const
 {
-  if (direction == ERoute::kOutput) str.Set(busIdx == 0 ? "Main" : "");
+  static const char* names[7] = { "Main", "Drum 1", "Drum 2", "Drum 3", "Snare-Clap", "Cymbal", "Hi-hat" };
+  if (direction == ERoute::kOutput) str.Set(busIdx >= 0 && busIdx < 7 ? names[busIdx] : "");
   else str.Set("");
 }
 #endif
@@ -157,7 +160,16 @@ int FMDrum81::UnserializeState(const IByteChunk& chunk, int pos)
   }
   GetParam(kParamRunWithDaw)->Set(run);
   mEngine.SetRunWithDaw(run > 0.5);
-  if (mScale != 0.5f && mScale != 1.f && mScale != 1.5f && mScale != 2.f) mScale = 1.f;
+  {
+    // 1.3.0 saved the drawing scale of the old sizes (0.5, 1, 1.5, 2). Same button label, new size.
+    static const float kOld[4] = { 0.5f, 1.f, 1.5f, 2.f };
+    float s = ui::kDefaultScale;
+    for (int i = 0; i < ui::kNumScales; i++) {
+      if (std::fabs(mScale - ui::kScales[i]) < 0.01f) s = ui::kScales[i];
+      if (std::fabs(mScale - kOld[i]) < 0.01f) s = ui::kScales[i];
+    }
+    mScale = s;
+  }
   mKitSlot = std::max(0, std::min(63, mKitSlot));
   SyncParamsFromEngine();
   return pos;
