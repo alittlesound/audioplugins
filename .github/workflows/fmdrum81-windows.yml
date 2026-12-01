@@ -41,6 +41,7 @@ jobs:
           llvm-objcopy --version | head -1
 
       - name: Build (x64)
+        id: build
         run: |
           pip install ninja
           cmake -S FMDrum81 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DIPLUG2_DIR="$PWD/iPlug2"
@@ -48,24 +49,28 @@ jobs:
           ls -R build/out
 
       - name: Engine tests (timing, loops, state, several instances)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:PATH = "C:\Program Files\LLVM\bin;" + $env:PATH
           New-Item -ItemType Directory -Force -Path \tmp\fmd_data | Out-Null
+          New-Item -ItemType Directory -Force -Path build\tests | Out-Null
           $E = "build\fmd_engines"
-          $flags = @('/nologo','/EHsc','/std:c++17','/O2','/MT','/D_USE_MATH_DEFINES','/DNOMINMAX','-IFMDrum81\engine\port\include','-IFMDrum81\src')
-          foreach ($t in 'host_sim_test','loop_test','pattern_switch_test') {
-            clang-cl @flags "FMDrum81\tests\$t.cpp" FMDrum81\src\EngineHost.cpp "$E\fmd_engines.c" "$E\fmd_engines_win.lib" "/Fe:build\$t.exe" /Fobuild\
-            if ($LASTEXITCODE) { exit 1 }
-            & "build\$t.exe"; if ($LASTEXITCODE) { exit 1 }
+          $flags = @('/nologo','/EHsc','/std:c++17','/O2','/MT','/Zi','/D_USE_MATH_DEFINES','/DNOMINMAX','-IFMDrum81\engine\port\include','-IFMDrum81\src')
+          $failed = @()
+          foreach ($t in 'state_test','multi_instance_test','host_sim_test','loop_test','pattern_switch_test') {
+            Write-Host "== $t"
+            $src = @("FMDrum81\tests\$t.cpp")
+            if ($t -notin 'state_test','multi_instance_test') { $src += 'FMDrum81\src\EngineHost.cpp' }
+            clang-cl @flags @src "$E\fmd_engines.c" "$E\fmd_engines_win.lib" "/Fe:build\tests\$t.exe" /Fobuild\tests\ /link /DEBUG
+            if ($LASTEXITCODE) { $failed += "$t (compile)"; continue }
+            & "build\tests\$t.exe"
+            if ($LASTEXITCODE) { Write-Host ("exit code 0x{0:X8}" -f $LASTEXITCODE); $failed += $t }
           }
-          foreach ($t in 'state_test','multi_instance_test') {
-            clang-cl @flags "FMDrum81\tests\$t.cpp" "$E\fmd_engines.c" "$E\fmd_engines_win.lib" "/Fe:build\$t.exe" /Fobuild\
-            if ($LASTEXITCODE) { exit 1 }
-            & "build\$t.exe"; if ($LASTEXITCODE) { exit 1 }
-          }
+          if ($failed.Count) { Write-Host "FAILED: $failed"; exit 1 }
 
       - name: Get Mesa (software OpenGL, the runner has no GPU)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -74,6 +79,7 @@ jobs:
           ls mesa/x64
 
       - name: Play notes and open the editor (CLAP test host)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           $env:PATH = "C:\Program Files\LLVM\bin;" + $env:PATH
@@ -93,6 +99,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Validate VST3 and CLAP (pluginval)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
@@ -101,6 +108,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist\FMDrum81 | Out-Null
