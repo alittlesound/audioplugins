@@ -6,13 +6,8 @@ Halo for macOS - installing
      Halo.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper ...)
      Halo.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
 
-2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
-   internet until you clear the "quarantine" flag. Open Terminal and run:
-
-     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/Halo.component \
-         ~/Library/Audio/Plug-Ins/VST3/Halo.vst3 ~/Library/Audio/Plug-Ins/CLAP/Halo.clap
-
-   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+2. The plug-ins are signed with a Developer ID and notarized by Apple, so macOS opens them
+   without any extra steps.
 
 3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
    Halo is an instrument: in Logic, pick it in a software instrument track's Instrument slot

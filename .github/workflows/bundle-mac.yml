@@ -1,0 +1,58 @@
+# Collects the signed and notarized Mac builds of all six plug-ins into one download (for testers).
+# The run IDs point at the builds to bundle; update them to bundle newer builds.
+name: Bundle Mac plug-ins for testing
+
+on:
+  push:
+    paths: [ ".github/workflows/bundle-mac.yml" ]
+  workflow_dispatch:
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: FMDrum81-mac, path: bundle, run-id: 46765534309, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: Halo-mac, path: bundle, run-id: 46726666803, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: Knots-mac, path: bundle, run-id: 46726667143, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: Mist-mac, path: bundle, run-id: 46726666918, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: Droplets-mac, path: bundle, run-id: 46726666975, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: Alloy-mac, path: bundle, run-id: 46726667180, github-token: "${{ github.token }}" }
+
+      - name: Add a read-me and check the contents
+        run: |
+          cat > bundle/READ-ME-FIRST.txt <<'TXT'
+          alittlesound plug-ins for macOS - test builds
+          =============================================
+
+          FMDrum81 (drum machine), Halo (resonator), Knots (oscillator voice), Alloy (modal synth),
+          Mist (texture effect) and Droplets (granular effect). Each has Audio Unit, VST3 and CLAP versions.
+          They are signed and notarized by Apple, so macOS opens them without extra steps.
+          Works on macOS 11 or later, Apple Silicon and Intel.
+
+          1. Double-click each zip to unpack it.
+          2. Copy the plug-ins into your Plug-Ins folders (Finder > Go > Go to Folder... ~/Library/Audio/Plug-Ins):
+               .component  ->  Components   (Logic, GarageBand)
+               .vst3       ->  VST3         (Ableton Live, Bitwig, Reaper ...)
+               .clap       ->  CLAP         (Bitwig, Reaper ...)
+             Create the CLAP folder if it does not exist.
+          3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
+
+          Each zip has its own INSTALL-mac.txt with details (for example how to use Mist and Droplets with MIDI).
+          TXT
+          sed -i 's/^          //' bundle/READ-ME-FIRST.txt
+          ls -la bundle
+          for z in bundle/*.zip; do echo "== $z"; unzip -l "$z" | grep -E "\.(component|vst3|clap)/$|CodeResources$" | head -12; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alittlesound-mac-plugins
+          path: bundle/
+          retention-days: 90

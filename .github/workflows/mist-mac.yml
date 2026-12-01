@@ -3,10 +3,10 @@ name: Mist macOS
 
 on:
   push:
-    paths: [ "Mist/**", ".github/workflows/mist-mac.yml" ]
+    paths: [ "Mist/**", ".github/workflows/mist-mac.yml", ".github/scripts/mac-sign.sh" ]
     tags: [ "mist-v*" ]
   pull_request:
-    paths: [ "Mist/**" ]
+    paths: [ "Mist/**", ".github/workflows/mist-mac.yml", ".github/scripts/mac-sign.sh" ]
   workflow_dispatch:
 
 env:
@@ -37,6 +37,15 @@ jobs:
             lipo -info "$b/Contents/MacOS/Mist"
             codesign --verify --deep --strict "$b"
           done
+
+      - name: Sign with Developer ID (hardened runtime)
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          .github/scripts/mac-sign.sh setup
+          .github/scripts/mac-sign.sh sign ~/Library/Audio/Plug-Ins/VST3/Mist.vst3 ~/Library/Audio/Plug-Ins/Components/Mist.component ~/Library/Audio/Plug-Ins/CLAP/Mist.clap
 
       - name: Engine tests (identical to the MPC engine, latency at every sample rate, MIDI channels, several instances; also with AddressSanitizer)
         run: |
@@ -74,6 +83,13 @@ jobs:
           ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
             ~/Library/Audio/Plug-Ins/Components/Mist.component
 
+      - name: Notarize with Apple and staple
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: .github/scripts/mac-sign.sh notarize Mist ~/Library/Audio/Plug-Ins/VST3/Mist.vst3 ~/Library/Audio/Plug-Ins/Components/Mist.component ~/Library/Audio/Plug-Ins/CLAP/Mist.clap
+
       - name: Package
         run: |
           mkdir -p dist/Mist
@@ -91,3 +107,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/Mist-mac.zip
+
+      - name: Remove the signing keychain
+        if: always()
+        run: .github/scripts/mac-sign.sh cleanup

@@ -6,13 +6,8 @@ FMDrum81 for macOS - installing
      FMDrum81.vst3       ->  ~/Library/Audio/Plug-Ins/VST3         (Ableton Live, Bitwig, Reaper, MPC software ...)
      FMDrum81.clap       ->  ~/Library/Audio/Plug-Ins/CLAP         (Bitwig, Reaper ...)
 
-2. These plug-ins are not notarized by Apple, so macOS blocks files downloaded from the
-   internet until you clear the "quarantine" flag. Open Terminal and run:
-
-     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/FMDrum81.component \
-         ~/Library/Audio/Plug-Ins/VST3/FMDrum81.vst3 ~/Library/Audio/Plug-Ins/CLAP/FMDrum81.clap
-
-   (Or build it yourself with build-mac.sh from the source - nothing you build yourself is quarantined.)
+2. The plug-ins are signed with a Developer ID and notarized by Apple, so macOS opens them
+   without any extra steps.
 
 3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
 

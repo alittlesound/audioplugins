@@ -6,9 +6,13 @@ This is the starting point for the next project: Mac versions of the plug-ins fi
 
 - Publisher name: **alittlesound**. Repository: `alittlesound/macplugins` (public).
 - Test machine: Mac mini (Apple Silicon), mostly **Logic Pro** (Audio Unit). Also owns an Akai MPC Key 37, but does **not** use the MPC software on the Mac, so don't plan any MPC testing.
-- Apple signing: **none for now** (no paid Apple developer account). Builds are signed ad hoc. People who download them clear the quarantine flag once (see INSTALL-mac.txt), for example for Logic:
-  `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/<Name>.component`
-  A plug-in you build yourself is never quarantined.
+- Apple signing: **Developer ID + notarization** (since December 2026). Each `<plugin>-mac.yml` signs right after the
+  build (so auval, the editor test and pluginval run on the signed plug-ins) and notarizes and staples before packaging,
+  through `.github/scripts/mac-sign.sh`. Secrets: `MACOS_CERT_P12`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`,
+  `NOTARY_APP_PASSWORD` (an app-specific password; App Store Connect API keys were not available to the new account),
+  `APPLE_TEAM_ID`. Without the secrets the script falls back to ad hoc signing. The first notarization from the new
+  account took about 30 minutes; the script polls Apple for up to 90 minutes and survives dropped connections
+  (one `notarytool --wait` lost its connection mid-wait). Releases made before this were not notarized.
 
 ## Working rules (from the owner)
 
