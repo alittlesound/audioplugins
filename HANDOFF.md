@@ -152,7 +152,7 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 ## Windows versions (started December 2026 with FMDrum81)
 
 - Formats: **VST3 and CLAP, x64**. No AU; the standalone app is not built on Windows. Built on GitHub's
-  `windows-latest` runner (`.github/workflows/<plugin>-windows.yml`) with the Visual Studio 2022 generator.
+  `windows-latest` runner (`.github/workflows/<plugin>-windows.yml`) with Ninja and the MSVC compiler (ilammy/msvc-dev-cmd sets up the environment).
 - `resources/main.rc` (from the iPlug2 template) embeds the font and version info into the DLL (iPlug2 finds fonts there, not in the
   bundle). Raise **FILEVERSION, PRODUCTVERSION and the two version strings in main.rc** together with the other version places.
 - CMake for Windows: `/utf-8` (MSVC otherwise misreads "·", "›" ...), `_USE_MATH_DEFINES` (M_PI) and `NOMINMAX`.

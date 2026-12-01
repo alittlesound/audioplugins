@@ -29,6 +29,11 @@ jobs:
           git -C iPlug2 checkout "$IPLUG2_COMMIT"
           cd iPlug2/Dependencies/IPlug && ./download-vst3-sdk.sh && ./download-clap-sdks.sh
 
+      - name: Visual Studio build environment (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: Check LLVM (clang-cl builds the engine copies)
         run: |
           export PATH="/c/Program Files/LLVM/bin:$PATH"
@@ -37,8 +42,9 @@ jobs:
 
       - name: Build (x64)
         run: |
-          cmake -S FMDrum81 -B build -G "Visual Studio 17 2022" -A x64 -DIPLUG2_DIR="$PWD/iPlug2"
-          cmake --build build --config Release --target FMDrum81-vst3 FMDrum81-clap -- -m
+          pip install ninja
+          cmake -S FMDrum81 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DIPLUG2_DIR="$PWD/iPlug2"
+          cmake --build build --target FMDrum81-vst3 FMDrum81-clap
           ls -R build/out
 
       - name: Engine tests (timing, loops, state, several instances)
