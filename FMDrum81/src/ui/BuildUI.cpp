@@ -430,7 +430,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       IRECT m; g->MeasureText(Txt(10.f, kMuted, EAlign::Far), label, m);
       const float w = m.W() + 6 + boxW;
       g->AttachControl(new ValueBox(IRECT(xCur, 878, xCur + w, 902), s));
-      xCur += w + 12;
+      xCur += w + 9;
     };
     add(212, 290, "Vel", 1, 127, 100, false, [](const FmdStep& s) { return (int)s.velocity; }, [](FmdStep& s, int v) { s.velocity = (uint8_t)v; });
     add(296, 380, "Note", 0, 127, 60, false, [](const FmdStep& s) { return (int)s.note; }, [](FmdStep& s, int v) { s.note = (uint8_t)v; },
@@ -441,9 +441,35 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     add(712, 790, "Shift", -7, 7, 0, false, [](const FmdStep& s) { return (int)s.shift; }, [](FmdStep& s, int v) { s.shift = (int8_t)v; }, [](int v) { return (v > 0 ? "+" : "") + std::to_string(v); });
     const int nTargets = p.Api()->modTargetCount();
     auto targetName = [&p](int v) { char b[40]; p.Api()->modTargetName(v, b, 40); return std::string(b); };
-    add(796, 974, "Lock 1", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock1Target; }, [](FmdStep& s, int v) { s.lock1Target = (uint8_t)v; }, targetName, 122.f);
+    // per-step decay: a parameter lock on the track's amp-envelope decay (closed / open decay for the hats)
+    static int sDecayTarget[FMD_NUM_TRACKS];
+    for (int t = 0; t < FMD_NUM_TRACKS; t++) {
+      const int voice = t < 5 ? t + 1 : 6;
+      const char* want = t < 5 ? "Veloc EG Decay" : (t == 5 ? "Veloc EG Dcy Clsd" : "Veloc EG Dcy Open");
+      sDecayTarget[t] = 0;
+      for (int i = 1; i < nTargets; i++) if (p.Api()->modTargetVoice(i) == voice && targetName(i) == want) { sDecayTarget[t] = i; break; }
+    }
+    add(0, 0, "Decay", -1, 127, -1, false, [&p](const FmdStep& s) {
+        const int tg = sDecayTarget[p.mTrack];
+        if (tg && s.lock1Target == tg) return (int)s.lock1Value;
+        if (tg && s.lock2Target == tg) return (int)s.lock2Value;
+        return -1;
+      }, [&p](FmdStep& s, int v) {
+        const int tg = sDecayTarget[p.mTrack]; if (!tg) return;
+        uint8_t* slotT = s.lock1Target == tg ? &s.lock1Target : (s.lock2Target == tg ? &s.lock2Target : nullptr);
+        uint8_t* slotV = slotT == &s.lock1Target ? &s.lock1Value : &s.lock2Value;
+        if (v < 0) { if (slotT) { *slotT = 0; *slotV = 0; } return; }   // off: the kit's decay
+        if (!slotT) {                                                  // first use: start from the kit's decay
+          if (!s.lock1Target) { slotT = &s.lock1Target; slotV = &s.lock1Value; }
+          else { slotT = &s.lock2Target; slotV = &s.lock2Value; }      // both locks busy: Lock 2 becomes the decay
+          *slotT = (uint8_t)tg;
+          v = p.Api()->getParam(p.Api()->modTargetParam(tg));
+        }
+        *slotV = (uint8_t)std::max(0, std::min(127, v));
+      }, [](int v) { return v < 0 ? std::string("off") : std::to_string(v); });
+    add(796, 974, "Lock 1", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock1Target; }, [](FmdStep& s, int v) { s.lock1Target = (uint8_t)v; }, targetName, 104.f);
     add(978, 1030, "=", 0, 127, 64, false, [](const FmdStep& s) { return (int)s.lock1Value; }, [](FmdStep& s, int v) { s.lock1Value = (uint8_t)v; });
-    add(1036, 1214, "Lock 2", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock2Target; }, [](FmdStep& s, int v) { s.lock2Target = (uint8_t)v; }, targetName, 122.f);
+    add(1036, 1214, "Lock 2", 0, nTargets - 1, 0, true, [](const FmdStep& s) { return (int)s.lock2Target; }, [](FmdStep& s, int v) { s.lock2Target = (uint8_t)v; }, targetName, 104.f);
     add(1218, 1270, "=", 0, 127, 64, false, [](const FmdStep& s) { return (int)s.lock2Value; }, [](FmdStep& s, int v) { s.lock2Value = (uint8_t)v; });
   }
   // song row

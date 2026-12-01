@@ -108,6 +108,7 @@ typedef struct FmdApi {
   void (*renderOuts)(float** outs);
   void (*setDirectAvailable)(int mask); /* bit v: voice v's output is connected; otherwise "Dir" plays on main */
   float (*masterPeak)(int ch); /* main output peak (0-1, after the master fader) since the last call */
+  int (*modTargetParam)(int idx); /* the parameter a lock/modulation target changes */
 } FmdApi;
 
 #ifdef __cplusplus
