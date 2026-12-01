@@ -3,10 +3,10 @@ name: Knots macOS
 
 on:
   push:
-    paths: [ "Knots/**", ".github/workflows/knots-mac.yml" ]
+    paths: [ "Knots/**", ".github/workflows/knots-mac.yml", ".github/scripts/mac-sign.sh" ]
     tags: [ "knots-v*" ]
   pull_request:
-    paths: [ "Knots/**" ]
+    paths: [ "Knots/**", ".github/workflows/knots-mac.yml", ".github/scripts/mac-sign.sh" ]
   workflow_dispatch:
 
 env:
@@ -37,6 +37,15 @@ jobs:
             lipo -info "$b/Contents/MacOS/Knots"
             codesign --verify --deep --strict "$b"
           done
+
+      - name: Sign with Developer ID (hardened runtime)
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          .github/scripts/mac-sign.sh setup
+          .github/scripts/mac-sign.sh sign ~/Library/Audio/Plug-Ins/VST3/Knots.vst3 ~/Library/Audio/Plug-Ins/Components/Knots.component ~/Library/Audio/Plug-Ins/CLAP/Knots.clap
 
       - name: Engine tests (identical to the MPC engine, every sample rate, state, several instances, Decay LFOs; also with AddressSanitizer)
         run: |
@@ -70,6 +79,13 @@ jobs:
           ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
             ~/Library/Audio/Plug-Ins/Components/Knots.component
 
+      - name: Notarize with Apple and staple
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: .github/scripts/mac-sign.sh notarize Knots ~/Library/Audio/Plug-Ins/VST3/Knots.vst3 ~/Library/Audio/Plug-Ins/Components/Knots.component ~/Library/Audio/Plug-Ins/CLAP/Knots.clap
+
       - name: Package
         run: |
           mkdir -p dist/Knots
@@ -87,3 +103,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/Knots-mac.zip
+
+      - name: Remove the signing keychain
+        if: always()
+        run: .github/scripts/mac-sign.sh cleanup

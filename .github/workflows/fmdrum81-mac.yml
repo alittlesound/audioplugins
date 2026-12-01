@@ -4,10 +4,10 @@ name: FMDrum81 macOS
 
 on:
   push:
-    paths: [ "FMDrum81/**", ".github/workflows/fmdrum81-mac.yml" ]
+    paths: [ "FMDrum81/**", ".github/workflows/fmdrum81-mac.yml", ".github/scripts/mac-sign.sh" ]
     tags: [ "fmdrum81-v*" ]
   pull_request:
-    paths: [ "FMDrum81/**" ]
+    paths: [ "FMDrum81/**", ".github/workflows/fmdrum81-mac.yml", ".github/scripts/mac-sign.sh" ]
   workflow_dispatch:
 
 env:
@@ -38,6 +38,15 @@ jobs:
             lipo -info "$b/Contents/MacOS/FMDrum81"
             codesign --verify --deep --strict "$b"
           done
+
+      - name: Sign with Developer ID (hardened runtime)
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          .github/scripts/mac-sign.sh setup
+          .github/scripts/mac-sign.sh sign ~/Library/Audio/Plug-Ins/VST3/FMDrum81.vst3 ~/Library/Audio/Plug-Ins/Components/FMDrum81.component ~/Library/Audio/Plug-Ins/CLAP/FMDrum81.clap
 
       - name: Engine tests (timing, loops, state, several instances, FX buses, master)
         run: |
@@ -77,6 +86,13 @@ jobs:
           ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
             ~/Library/Audio/Plug-Ins/Components/FMDrum81.component
 
+      - name: Notarize with Apple and staple
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: .github/scripts/mac-sign.sh notarize FMDrum81 ~/Library/Audio/Plug-Ins/VST3/FMDrum81.vst3 ~/Library/Audio/Plug-Ins/Components/FMDrum81.component ~/Library/Audio/Plug-Ins/CLAP/FMDrum81.clap
+
       - name: Package
         run: |
           mkdir -p dist/FMDrum81
@@ -94,3 +110,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/FMDrum81-mac.zip
+
+      - name: Remove the signing keychain
+        if: always()
+        run: .github/scripts/mac-sign.sh cleanup

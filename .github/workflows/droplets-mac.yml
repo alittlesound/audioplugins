@@ -3,10 +3,10 @@ name: Droplets macOS
 
 on:
   push:
-    paths: [ "Droplets/**", ".github/workflows/droplets-mac.yml" ]
+    paths: [ "Droplets/**", ".github/workflows/droplets-mac.yml", ".github/scripts/mac-sign.sh" ]
     tags: [ "droplets-v*" ]
   pull_request:
-    paths: [ "Droplets/**" ]
+    paths: [ "Droplets/**", ".github/workflows/droplets-mac.yml", ".github/scripts/mac-sign.sh" ]
   workflow_dispatch:
 
 env:
@@ -37,6 +37,15 @@ jobs:
             lipo -info "$b/Contents/MacOS/Droplets"
             codesign --verify --deep --strict "$b"
           done
+
+      - name: Sign with Developer ID (hardened runtime)
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          .github/scripts/mac-sign.sh setup
+          .github/scripts/mac-sign.sh sign ~/Library/Audio/Plug-Ins/VST3/Droplets.vst3 ~/Library/Audio/Plug-Ins/Components/Droplets.component ~/Library/Audio/Plug-Ins/CLAP/Droplets.clap
 
       - name: Engine tests (identical to the MPC engine, latency at every rate and quality, MIDI channels, several instances; also with AddressSanitizer)
         run: |
@@ -70,6 +79,13 @@ jobs:
           ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --skip-gui-tests \
             ~/Library/Audio/Plug-Ins/Components/Droplets.component
 
+      - name: Notarize with Apple and staple
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_APP_PASSWORD: ${{ secrets.NOTARY_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: .github/scripts/mac-sign.sh notarize Droplets ~/Library/Audio/Plug-Ins/VST3/Droplets.vst3 ~/Library/Audio/Plug-Ins/Components/Droplets.component ~/Library/Audio/Plug-Ins/CLAP/Droplets.clap
+
       - name: Package
         run: |
           mkdir -p dist/Droplets
@@ -87,3 +103,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/Droplets-mac.zip
+
+      - name: Remove the signing keychain
+        if: always()
+        run: .github/scripts/mac-sign.sh cleanup

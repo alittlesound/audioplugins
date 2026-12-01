@@ -11,6 +11,6 @@ Mac audio plug-ins (VST3, Audio Unit, CLAP) by alittlesound.
 | [Droplets](Droplets/) | Granular processor and multi-tap delay: Seed, Freeze, four recording qualities, twelve LFOs, MIDI for Pitch Follow and SEED (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 | [Alloy](Alloy/) | Modal synthesis voice: bow, blow and strike exciters, four resonator models, sixteen LFOs (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 
-Plug-ins are not notarized by Apple: after installing, clear the quarantine flag once, as each plug-in's INSTALL-mac.txt explains.
+Mac plug-ins are signed with a Developer ID and notarized by Apple (releases from December 2026 on; earlier downloads need the quarantine step from their INSTALL-mac.txt).
 
 Working notes for the next plug-ins: [HANDOFF.md](HANDOFF.md).
