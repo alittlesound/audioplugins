@@ -160,7 +160,8 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   once with clang-cl (it is GNU C; MSVC's own compiler would not take it) and makes each copy's object files with
   `llvm-objcopy --redefine-syms` (every defined symbol becomes `fmd<k>__<name>`), checks that each copy defines only
   its own names, and packs all copies plus LLVM's `clang_rt.builtins` (the half-float helpers the reverb needs) into
-  `fmd_engines_win.lib`. MSVC-ABI compilers don't emit a C `inline` function that only other files call, so
+  `fmd_engines_win.lib`. Only the C engine uses the runner's standalone LLVM; its clang is too old for Visual Studio
+  2026's C++ library, so all C++ (plug-in, tests, test host) is compiled with MSVC's `cl`. MSVC-ABI compilers don't emit a C `inline` function that only other files call, so
   `setDistortionShape` lost its `__inline` under `FMD_DESKTOP`.
 - The engine's file access (`engine/port/src/fmd_ff.c`) has a Windows branch; the Win32 calls are in `fmd_hostfs_win.c`
   (`<windows.h>` clashes with the FatFs type names): UTF-8 paths through the wide-character

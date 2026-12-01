@@ -52,17 +52,16 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
-          $env:PATH = "C:\Program Files\LLVM\bin;" + $env:PATH
           New-Item -ItemType Directory -Force -Path \tmp\fmd_data | Out-Null
           New-Item -ItemType Directory -Force -Path build\tests | Out-Null
           $E = "build\fmd_engines"
-          $flags = @('/nologo','/EHsc','/std:c++17','/O2','/MT','/Zi','/D_USE_MATH_DEFINES','/DNOMINMAX','-IFMDrum81\engine\port\include','-IFMDrum81\src')
+          $flags = @('/nologo','/EHsc','/std:c++17','/utf-8','/O2','/MT','/Zi','/D_USE_MATH_DEFINES','/DNOMINMAX','/D_CRT_SECURE_NO_WARNINGS','-IFMDrum81\engine\port\include','-IFMDrum81\src')
           $failed = @()
           foreach ($t in 'state_test','multi_instance_test','host_sim_test','loop_test','pattern_switch_test') {
             Write-Host "== $t"
             $src = @("FMDrum81\tests\$t.cpp")
             if ($t -notin 'state_test','multi_instance_test') { $src += 'FMDrum81\src\EngineHost.cpp' }
-            clang-cl @flags @src "$E\fmd_engines.c" "$E\fmd_engines_win.lib" "/Fe:build\tests\$t.exe" /Fobuild\tests\ /link /DEBUG
+            cl @flags @src "$E\fmd_engines.c" "$E\fmd_engines_win.lib" "/Fe:build\tests\$t.exe" /Fobuild\tests\ /link /DEBUG
             if ($LASTEXITCODE) { $failed += "$t (compile)"; continue }
             & "build\tests\$t.exe"
             if ($LASTEXITCODE) { Write-Host ("exit code 0x{0:X8}" -f $LASTEXITCODE); $failed += $t }
@@ -82,10 +81,9 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
         run: |
-          $env:PATH = "C:\Program Files\LLVM\bin;" + $env:PATH
           New-Item -ItemType Directory -Force -Path testhost | Out-Null
           Copy-Item mesa\x64\*.dll testhost\
-          clang-cl /nologo /EHsc /std:c++17 /O2 /MT -IiPlug2\Dependencies\IPlug\CLAP_SDK\include FMDrum81\tests\clap_win_test.cpp user32.lib gdi32.lib "/Fe:testhost\clap_win_test.exe" /Fotesthost\
+          cl /nologo /EHsc /std:c++17 /O2 /MT /D_CRT_SECURE_NO_WARNINGS -IiPlug2\Dependencies\IPlug\CLAP_SDK\include FMDrum81\tests\clap_win_test.cpp user32.lib gdi32.lib "/Fe:testhost\clap_win_test.exe" /Fotesthost\
           if ($LASTEXITCODE) { exit 1 }
           $env:GALLIUM_DRIVER = "llvmpipe"
           & testhost\clap_win_test.exe "$PWD\build\out\FMDrum81.clap" "$PWD\editor-windows.bmp"
