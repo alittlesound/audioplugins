@@ -168,7 +168,8 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   API, `FindFirstFileW` for folder listings, a small wildcard matcher instead of `fnmatch`. Data folder:
   `%APPDATA%\FMDrum81`.
 - `tests/clap_win_test.cpp` is the Windows counterpart of `au_gui_test.mm`: loads the CLAP, plays notes and fails on
-  silence, opens the editor, saves `editor-windows.bmp` and fails if it is blank. The runner has no GPU, so the
+  silence, opens the editor, saves `editor-windows.bmp` and fails if it is blank. The runner's screen is 1024x768, so the
+  screenshot shows the top-left part of the panel. The runner has no GPU, so the
   workflow puts Mesa's software OpenGL (`pal1000/mesa-dist-win`) next to the test host.
 - **Signing on Windows** is optional (DAWs load unsigned plug-ins). If wanted later: Azure Artifact Signing
   (formerly Trusted Signing), signed in CI with secrets, mainly worth it for an .exe installer.
