@@ -17,4 +17,4 @@ FMDrum81 for macOS - installing
 3. Rescan plug-ins in your DAW. In Logic: Settings > Plug-in Manager > Reset & Rescan Selection.
 
 FMDrum81 is free software under the GNU GPL v3 (see LICENSE). Source:
-https://github.com/alittlesound/macplugins
+https://github.com/alittlesound/audioplugins

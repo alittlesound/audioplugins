@@ -4,7 +4,7 @@
 #define PLUG_VERSION_STR "1.3.0"
 #define PLUG_UNIQUE_ID 'Fm81'
 #define PLUG_MFR_ID 'Alts'
-#define PLUG_URL_STR "https://github.com/alittlesound/macplugins"
+#define PLUG_URL_STR "https://github.com/alittlesound/audioplugins"
 #define PLUG_EMAIL_STR ""
 #define PLUG_COPYRIGHT_STR "Copyright 2026 alittlesound. GPL-3.0. Based on the open-source LXR-02 firmware by Erica Synths."
 #define PLUG_CLASS_NAME FMDrum81
@@ -44,8 +44,8 @@
 #define AAX_PLUG_CATEGORY_STR "Synth"
 #define AAX_AOS_STRS "Out 3/4"
 #define VST3_SUBCATEGORY "Instrument|Drum"
-#define CLAP_MANUAL_URL "https://github.com/alittlesound/macplugins"
-#define CLAP_SUPPORT_URL "https://github.com/alittlesound/macplugins/issues"
+#define CLAP_MANUAL_URL "https://github.com/alittlesound/audioplugins"
+#define CLAP_SUPPORT_URL "https://github.com/alittlesound/audioplugins/issues"
 #define CLAP_DESCRIPTION "FM/virtual-analog drum machine based on the open-source LXR-02 firmware"
 #define CLAP_FEATURES "instrument", "drum-machine"
 

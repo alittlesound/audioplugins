@@ -1,5 +1,5 @@
 # Builds FMDrum81 for macOS (universal), validates it, and publishes the plug-ins as a download.
-# Place at .github/workflows/fmdrum81-mac.yml in the macplugins repository.
+# Place at .github/workflows/fmdrum81-mac.yml in the audioplugins repository.
 name: FMDrum81 macOS
 
 on:

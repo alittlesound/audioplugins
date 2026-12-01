@@ -1,12 +1,12 @@
-# Handoff: Mac plug-ins by alittlesound
+# Handoff: audio plug-ins by alittlesound (Mac and Windows)
 
 This is the starting point for the next project: Mac versions of the plug-ins first made for the Akai MPC (Halo, Mist, Alloy, Knots and Droplets), based on Mutable Instruments modules. FMDrum81, the first plug-in in this repo, is finished at version 1.3.0. Read this note before starting.
 
 ## Who and what
 
-- Publisher name: **alittlesound**. Repository: `alittlesound/macplugins` (public).
+- Publisher name: **alittlesound**. Repository: `alittlesound/audioplugins` (public).
 - Test machine: Mac mini (Apple Silicon), mostly **Logic Pro** (Audio Unit). Also owns an Akai MPC Key 37, but does **not** use the MPC software on the Mac, so don't plan any MPC testing.
-- Apple signing: **none for now** (no paid Apple developer account). Builds are signed ad hoc. People who download them clear the quarantine flag once (see INSTALL-mac.txt), for example for Logic:
+- Apple signing: **none yet**. The owner bought the Apple Developer membership (December 2026); activation was still pending. Until signing is set up, builds are signed ad hoc. People who download them clear the quarantine flag once (see INSTALL-mac.txt), for example for Logic:
   `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/<Name>.component`
   A plug-in you build yourself is never quarantined.
 
@@ -148,3 +148,26 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - 16 LFOs in two rows of eight compact cards (186 x 296). The chip bar shrinks its text when the chips would not fit.
 - Heights 864 closed, 1488 open (1200 x 648 / 1116 at 100%).
 - Owner's plan: release Mist, Droplets and Alloy together (tags mist-v1.0.0, droplets-v1.0.0, alloy-v1.0.0 on main).
+
+## Windows versions (started December 2026 with FMDrum81)
+
+- Formats: **VST3 and CLAP, x64**. No AU; the standalone app is not built on Windows. Built on GitHub's
+  `windows-latest` runner (`.github/workflows/<plugin>-windows.yml`) with the Visual Studio 2022 generator.
+- `resources/main.rc` (from the iPlug2 template) embeds the font and version info into the DLL (iPlug2 finds fonts there, not in the
+  bundle). Raise **FILEVERSION, PRODUCTVERSION and the two version strings in main.rc** together with the other version places.
+- CMake for Windows: `/utf-8` (MSVC otherwise misreads "·", "›" ...), `_USE_MATH_DEFINES` (M_PI) and `NOMINMAX`.
+- **FMDrum81's engine copies on Windows:** there is no `ld -r` for COFF, so `build_engines.py` compiles the firmware
+  once with clang-cl (it is GNU C; MSVC's own compiler would not take it) and makes each copy's object files with
+  `llvm-objcopy --redefine-syms` (every defined symbol becomes `fmd<k>__<name>`), checks that each copy defines only
+  its own names, and packs all copies plus LLVM's `clang_rt.builtins` (the half-float helpers the reverb needs) into
+  `fmd_engines_win.lib`. MSVC-ABI compilers don't emit a C `inline` function that only other files call, so
+  `setDistortionShape` lost its `__inline` under `FMD_DESKTOP`.
+- The engine's file access (`engine/port/src/fmd_ff.c`) has a Windows branch: UTF-8 paths through the wide-character
+  API, `FindFirstFileW` for folder listings, a small wildcard matcher instead of `fnmatch`. Data folder:
+  `%APPDATA%\FMDrum81`.
+- `tests/clap_win_test.cpp` is the Windows counterpart of `au_gui_test.mm`: loads the CLAP, plays notes and fails on
+  silence, opens the editor, saves `editor-windows.bmp` and fails if it is blank. The runner has no GPU, so the
+  workflow puts Mesa's software OpenGL (`pal1000/mesa-dist-win`) next to the test host.
+- **Signing on Windows** is optional (DAWs load unsigned plug-ins). If wanted later: Azure Artifact Signing
+  (formerly Trusted Signing), signed in CI with secrets, mainly worth it for an .exe installer.
+

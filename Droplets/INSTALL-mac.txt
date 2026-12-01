@@ -25,4 +25,4 @@ Droplets for macOS - installing
    In Bitwig and Reaper, notes on the same track reach Droplets.
 
 Droplets is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
-https://github.com/alittlesound/macplugins
+https://github.com/alittlesound/audioplugins

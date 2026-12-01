@@ -5,6 +5,7 @@
 static void fmd_splitPath(const char* path, char* dir, size_t dn, const char** base)
 {
     const char* s = strrchr(path, '/');
+    { const char* s2 = strrchr(path, '\\'); if (s2 && (!s || s2 > s)) s = s2; } /* Windows paths use backslashes */
     if (!s) { snprintf(dir, dn, "."); *base = path; return; }
     size_t n = (size_t)(s - path); if (n >= dn) n = dn - 1;
     memcpy(dir, path, n); dir[n] = 0; *base = s + 1;
