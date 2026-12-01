@@ -115,7 +115,7 @@ def build_windows(a):
     from concurrent.futures import ThreadPoolExecutor
     cc = a.cc if 'clang-cl' in os.path.basename(a.cc).lower() else 'clang-cl'
     opt = '/O2' if a.opt == '-O2' else a.opt
-    flags = ['/nologo', '/c', '/MT', opt, '/w', '/DFMD_DESKTOP', '/clang:-std=gnu11', '/clang:-fwrapv',
+    flags = ['/nologo', '/c', '/MT', opt, '/w', '/DFMD_DESKTOP', '/D_USE_MATH_DEFINES', '/clang:-std=gnu11', '/clang:-fwrapv',
              '/clang:-fno-strict-aliasing', '/clang:-fno-common',
              '-I' + os.path.join(ROOT, 'port', 'include'), '-I' + os.path.join(ROOT, 'firmware', 'Inc')]
     os.makedirs(a.out, exist_ok=True)
