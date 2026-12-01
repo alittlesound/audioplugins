@@ -11,6 +11,9 @@
 # Without them (for example in a fork) the plug-ins stay signed ad hoc and are not notarized.
 set -euo pipefail
 KC="${RUNNER_TEMP:-/tmp}/alts-signing.keychain-db"
+IDFILE="${RUNNER_TEMP:-/tmp}/alts-signing-identity"   # setup writes the identity here for later commands
+
+sign_id() { if [ -s "$IDFILE" ]; then cat "$IDFILE"; else echo -; fi; }
 
 have_secrets() { [ -n "${MACOS_CERT_P12:-}" ] && [ -n "${MACOS_CERT_PASSWORD:-}" ]; }
 notary_args() { echo --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_APP_PASSWORD" --team-id "$APPLE_TEAM_ID"; }
@@ -19,7 +22,7 @@ case "${1:-}" in
 setup)
   if ! have_secrets; then
     echo "No signing secrets: the plug-ins stay signed ad hoc and are not notarized."
-    echo "MAC_SIGN_ID=-" >> "$GITHUB_ENV"; exit 0
+    echo "-" > "$IDFILE"; exit 0
   fi
   pw="$(uuidgen)"
   echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
@@ -33,12 +36,12 @@ setup)
   id="$(security find-identity -v -p codesigning "$KC" | grep -o '"Developer ID Application[^"]*"' | head -1 | tr -d '"')"
   [ -n "$id" ] || { echo "No Developer ID Application identity in MACOS_CERT_P12"; exit 1; }
   echo "Signing as: Developer ID Application (team ${APPLE_TEAM_ID:0:2}...)"
-  echo "MAC_SIGN_ID=$id" >> "$GITHUB_ENV"
+  echo "$id" > "$IDFILE"
   ;;
 
 sign)
   shift
-  id="${MAC_SIGN_ID:--}"
+  id="$(sign_id)"
   for b in "$@"; do
     if [ "$id" = "-" ]; then
       codesign --force --sign - "$b"
@@ -49,12 +52,19 @@ sign)
       codesign --force --options runtime --timestamp --sign "$id" "$b"
     fi
     codesign --verify --deep --strict --verbose=1 "$b"
+    if [ "$id" != "-" ]; then   # make sure it really is the Developer ID signature, with a secure timestamp
+      info="$(codesign -dvv "$b" 2>&1)"
+      echo "$info" | grep -q "^Authority=Developer ID Application" || { echo "$b is not signed with the Developer ID"; exit 1; }
+      echo "$info" | grep -q "^Timestamp=" || { echo "$b has no secure timestamp"; exit 1; }
+      echo "$info" | grep -q "flags=.*runtime" || { echo "$b is missing the hardened runtime"; exit 1; }
+      echo "$b: Developer ID, timestamped, hardened runtime"
+    fi
   done
   ;;
 
 notarize)
   shift; name="$1"; shift
-  if [ "${MAC_SIGN_ID:--}" = "-" ]; then echo "Not notarizing (no Developer ID)."; exit 0; fi
+  if [ "$(sign_id)" = "-" ]; then echo "Not notarizing (no Developer ID)."; exit 0; fi
   zip="$RUNNER_TEMP/$name-notarize.zip"; dir="$RUNNER_TEMP/$name-notarize"
   rm -rf "$dir" && mkdir -p "$dir" && cp -R "$@" "$dir/"
   ditto -c -k --keepParent "$dir" "$zip"
@@ -77,7 +87,7 @@ notarize)
   ;;
 
 cleanup)
-  security delete-keychain "$KC" 2>/dev/null || true
+  security delete-keychain "$KC" 2>/dev/null || true; rm -f "$IDFILE"
   ;;
 
 *) echo "usage: mac-sign.sh setup | sign <bundle>... | notarize <name> <bundle>... | cleanup"; exit 2 ;;
