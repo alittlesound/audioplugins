@@ -108,7 +108,7 @@ public:
       g.FillRoundRect(fill, c, 6.f);
       if (i == pend && pend != act) g.DrawDottedRect(kRed, c, nullptr, 2.f, 4.f);
       else g.DrawRoundRect(i == act ? kRed : IColor(255, 47, 50, 58), c, 6.f);
-      g.DrawText(Txt(14.f, txt), PatternName(i).c_str(), c);
+      DrawFit(g, Txt(14.f, txt), PatternName(i).c_str(), c);
     }
   }
   bool IsDirty() override { return true; }

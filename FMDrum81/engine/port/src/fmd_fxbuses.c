@@ -18,7 +18,7 @@ static FxBus g_extra[FMD_NUM_BUSES]; /* FX2-FX4, then the master effect */
 #define MASTER 4
 uint8_t fmd_xpar[FMD_XPAR_COUNT];
 static int16_t g_busIn[FMD_NUM_BUSES][OUTPUT_DMA_SIZE * 2];
-static int16_t g_direct[6][OUTPUT_DMA_SIZE]; /* mono, after the voice fader, before pan */
+static int16_t g_direct[6][OUTPUT_DMA_SIZE * 2]; /* stereo (interleaved), after the voice fader and pan */
 static int g_directAvailable; /* bit v: voice v's direct output is connected */
 int fmd_mixVoice; /* set by the mixer before it hands a voice's block to the outputs */
 
@@ -151,7 +151,7 @@ int fmd_fxbuses_route(uint8_t* dest, float panL, float panR, int16_t* data)
     const int v = fmd_mixVoice;
     /* a voice on its own output stays out of the buses and the main mix altogether */
     if (*dest == FMD_OUT_DIRECT && v >= 0 && v < 6 && ((g_directAvailable >> v) & 1)) {
-        for (int i = 0; i < OUTPUT_DMA_SIZE; i++) g_direct[v][i] = __QADD16(g_direct[v][i], data[i]) & 0xFFFF;
+        addPanned(g_direct[v], data, panL, panR, 1.f);
         return 1;
     }
     if (*dest != FMD_OUT_DIRECT && v >= 0 && v < 6) {

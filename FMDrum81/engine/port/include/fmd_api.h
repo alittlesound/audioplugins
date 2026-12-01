@@ -104,7 +104,7 @@ typedef struct FmdApi {
   int (*fileExportKit)(const char* path, int slot);
   /* peak level of a voice (0-1) since the last call */
   float (*voicePeak)(int voice);
-  /* version 2: 10 channels - 0-1 main, 2-7 voice 1-6 direct (mono), 8-9 aux; NULL entries skipped */
+  /* version 2: 16 channels - 0-1 main, 2-13 voice 1-6 direct (stereo pairs), 14-15 aux; NULL entries skipped */
   void (*renderOuts)(float** outs);
   void (*setDirectAvailable)(int mask); /* bit v: voice v's output is connected; otherwise "Dir" plays on main */
   float (*masterPeak)(int ch); /* main output peak (0-1, after the master fader) since the last call */

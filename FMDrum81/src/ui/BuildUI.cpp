@@ -59,7 +59,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->EnableTooltips(true);
 
   if (!p.EngineReady()) {
-    g->AttachControl(new ITextControl(g->GetBounds(), "All 16 FMDrum81 engines in this session are in use. Remove an instance and reopen this one.", Txt(18.f)));
+    g->AttachControl(new Label(g->GetBounds(), "All 16 FMDrum81 engines in this session are in use. Remove an instance and reopen this one.", Txt(18.f)));
     return;
   }
   const FmdApi* a = p.Api();
@@ -74,7 +74,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->AttachControl(new Wordmark(IRECT(28, 14, 214, 62)));
 
   // kit selector
-  g->AttachControl(new ITextControl(IRECT(210, 14, 240, 62), "KIT", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new Label(IRECT(210, 14, 240, 62), "KIT", Txt(10.f, kMuted, EAlign::Far)));
   g->AttachControl(new Button(IRECT(246, 24, 272, 52), "<", [&p](IControl*) { p.LoadKit((p.mKitSlot + 63) % 64); }));
   auto kitLabel = [&p]() { char n[16]; p.Api()->kitName(p.mKitSlot, n, 16); char b[32]; snprintf(b, sizeof b, "%02d %s", p.mKitSlot + 1, n); return std::string(b); };
   auto kitBuild = [&p](IPopupMenu& m) {
@@ -101,7 +101,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->AttachControl(new Button(IRECT(422, 24, 448, 52), ">", [&p](IControl*) { p.LoadKit((p.mKitSlot + 1) % 64); }));
 
   // pattern selector
-  g->AttachControl(new ITextControl(IRECT(456, 14, 520, 62), "PATTERN", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new Label(IRECT(456, 14, 520, 62), "PATTERN", Txt(10.f, kMuted, EAlign::Far)));
   g->AttachControl(new Button(IRECT(526, 24, 552, 52), "<", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, (p.EditPattern() + kNumPatterns - 1) % kNumPatterns); }));
   g->AttachControl(new MenuButton(IRECT(554, 24, 628, 52), [&p]() { return PatternName(p.EditPattern()); },
     [&p](IPopupMenu& m) { for (int i = 0; i < kNumPatterns; i++) { auto* it = m.AddItem(PatternName(i).c_str()); if (i == p.EditPattern()) it->SetChecked(true); } },
@@ -109,7 +109,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   g->AttachControl(new Button(IRECT(630, 24, 656, 52), ">", [&p](IControl*) { p.Engine().PostCmd(EngineHost::kCmdNextPattern, (p.EditPattern() + 1) % kNumPatterns); }));
 
   // run with DAW
-  g->AttachControl(new ITextControl(IRECT(690, 14, 808, 62), "RUN WITH DAW", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new Label(IRECT(690, 14, 808, 62), "RUN WITH DAW", Txt(10.f, kMuted, EAlign::Far)));
   g->AttachControl(new Button(IRECT(814, 24, 854, 52), "On", [&p, toggleParam](IControl*) { if (p.GetParam(kParamRunWithDaw)->Value() < 0.5) toggleParam(kParamRunWithDaw); },
     [&p]() { return p.GetParam(kParamRunWithDaw)->Value() > 0.5; }));
   g->AttachControl(new Button(IRECT(856, 24, 896, 52), "Off", [&p, toggleParam](IControl*) { if (p.GetParam(kParamRunWithDaw)->Value() > 0.5) toggleParam(kParamRunWithDaw); },
@@ -131,17 +131,16 @@ void BuildUI(IGraphics* g, FMDrum81& p)
   drag->SetTooltip("Drag the current pattern into your DAW as a MIDI clip"); g->AttachControl(drag);
 
   // window size
-  const float scales[4] = { 0.5f, 1.f, 1.5f, 2.f };
-  const char* scaleNames[4] = { "50%", "100%", "150%", "200%" };
-  for (int i = 0; i < 4; i++) {
-    const float s = scales[i];
-    g->AttachControl(new Button(IRECT(1394 + i * 46, 24, 1438 + i * 46, 52), scaleNames[i], [&p, s](IControl*) { p.SetScale(s); },
+  // window size: "100%" is a drawing scale of 0.75 (1200 x 750 points), see kScales in Theme.h
+  for (int i = 0; i < kNumScales; i++) {
+    const float s = kScales[i];
+    g->AttachControl(new Button(IRECT(1394 + i * 46, 24, 1438 + i * 46, 52), kScaleNames[i], [&p, s](IControl*) { p.SetScale(s); },
       [&p, s]() { return std::fabs(p.Scale() - s) < 0.01f; }, 11.f));
   }
 
   // ---------------------------------------------------------------- voices (mixer)
   g->AttachControl(new Panel(IRECT(16, 74, 508, 622), kPanel, kBorder, 10.f, "VOICES"));
-  g->AttachControl(new ITextControl(IRECT(260, 74, 498, 102), "click a voice to edit it", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new Label(IRECT(260, 74, 498, 102), "click a voice to edit it", Txt(10.f, kMuted, EAlign::Far)));
   // six voice strips, then the master strip after a small gap
   constexpr float kStripGap = 4.f, kMasterW = 74.f;
   const float sw = (472.f - kMasterW - 6.f - 5 * kStripGap) / 6.f;
@@ -150,7 +149,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     g->AttachControl(new Button(IRECT(x0, 104, x1, 590), "", [&p, v](IControl*) { p.mVoice = v; p.mTrack = v; }, nullptr));
     // selection outline drawn by a panel that follows mVoice
     g->AttachControl(new DynText(IRECT(x0, 108, x1, 128), [v]() { return std::to_string(v + 1); }, Txt(16.f, kRedText)));
-    g->AttachControl(new ITextControl(IRECT(x0 - 2, 128, x1 + 2, 152), kStripNames[v], Txt(9.f)));
+    g->AttachControl(new Label(IRECT(x0 - 2, 128, x1 + 2, 152), kStripNames[v], Txt(9.f)));
     g->AttachControl(new ArcKnob(IRECT(xm - 24, 152, xm + 24, 222), p.ParamForLxr(kPan[v]), "Pan", true));
     g->AttachControl(new Fader(IRECT(xm - 17, 226, xm + 13, 398), p.ParamForLxr(kVolume[v])));
     g->AttachControl(new LevelMeter(IRECT(xm + 17, 228, xm + 23, 396), [&p, v]() { return p.Engine().TakeVoicePeak(v); }));
@@ -167,10 +166,11 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       for (int t = 0; t < 7; t++) p.Engine().PostCmd(EngineHost::kCmdMute, t, soloed ? 0 : (FMDrum81::VoiceOfTrack(t) != v));
     }, [&p, v]() { if (p.Api()->seqIsMuted(v)) return false; for (int t = 0; t < 7; t++) if (FMDrum81::VoiceOfTrack(t) != v && !p.Api()->seqIsMuted(t)) return false; return true; }, 11.f));
     auto* outBox = new MenuBox(IRECT(x0 + 6, 448, x1 - 6, 472), p.ParamForLxr(kAudioOut[v]), nullptr);
-    outBox->SetTooltip("Out: St1 = main mix; FX1-FX4 = insert the voice into that FX bus. (St2, L1-R2 are the hardware's other jacks; here they play on the main output.)");
+    outBox->SetTooltip("Out: St1 = main mix; FX1-FX4 = insert into that FX bus; Dir = this voice's own output (load FMDrum81 as a "
+                       "multi-output instrument; the voice then skips the FX buses, its send and the master). St2, L1-R2 play on the main output.");
     g->AttachControl(outBox);
     // send: level knob and which bus (FX1-FX4)
-    g->AttachControl(new ITextControl(IRECT(x0, 510, x1, 526), "Send", Txt(9.f, kMuted)));
+    g->AttachControl(new Label(IRECT(x0, 510, x1, 526), "Send", Txt(9.f, kMuted)));
     g->AttachControl(new ArcKnob(IRECT(xm - 31, 524, xm + 1, 590), p.ParamForLxr(kSendLevel[v]), ""));
     g->AttachControl(new MenuBox(IRECT(xm + 1, 530, xm + 30, 556), p.ParamForLxr(kSendBus[v]), nullptr));
     auto* ds = new Button(IRECT(xm - 28, 480, xm - 1, 504), "", [&p, v](IControl*) { p.RandomizeVoice(v); }, nullptr, 12.f, Button::Icon::Dice, kRed);
@@ -191,9 +191,9 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     // master strip: insert effect (opens the MST tab), fader and stereo meter for the main outputs
     const float x0 = 498 - kMasterW, x1 = 498, xm = (x0 + x1) / 2;
     g->AttachControl(new Panel(IRECT(x0, 104, x1, 590), IColor(255, 42, 35, 38), IColor(255, 107, 58, 55), 8.f));
-    g->AttachControl(new ITextControl(IRECT(x0, 108, x1, 128), "MST", Txt(14.f, kRedText)));
-    g->AttachControl(new ITextControl(IRECT(x0, 128, x1, 152), "Master", Txt(9.f)));
-    g->AttachControl(new ITextControl(IRECT(x0, 158, x1, 176), "Insert", Txt(9.f, kMuted)));
+    g->AttachControl(new Label(IRECT(x0, 108, x1, 128), "MST", Txt(14.f, kRedText)));
+    g->AttachControl(new Label(IRECT(x0, 128, x1, 152), "Master", Txt(9.f)));
+    g->AttachControl(new Label(IRECT(x0, 158, x1, 176), "Insert", Txt(9.f, kMuted)));
     // a button whose label is the master effect's name (lit when an effect is on)
     class InsertButton : public Button {
     public:
@@ -211,15 +211,15 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     g->AttachControl(new LevelMeter(IRECT(xm + 20, 228, xm + 26, 396), [&p]() { return p.Engine().TakeMasterPeak(1); }));
     const int mv = p.ParamForLxr(kMasterVol);
     g->AttachControl(new DynText(IRECT(x0 - 4, 400, x1 + 4, 418), [&p, mv]() { WDL_String s; p.GetParam(mv)->GetDisplay(s); return std::string(s.Get()); }, Txt(8.f, kTextDim)));
-    g->AttachControl(new ITextControl(IRECT(x0, 430, x1, 450), "main out", Txt(7.f, kMuted)));
-    g->AttachControl(new ITextControl(IRECT(x0, 448, x1, 468), "1-2 only", Txt(7.f, kMuted)));
+    g->AttachControl(new Label(IRECT(x0, 430, x1, 450), "main out", Txt(7.f, kMuted)));
+    g->AttachControl(new Label(IRECT(x0, 448, x1, 468), "1-2 only", Txt(7.f, kMuted)));
   }
-  g->AttachControl(new ITextControl(IRECT(26, 594, 498, 614), "red dice = new sound   blue dice = new beat   M/S = mute / solo", Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new Label(IRECT(26, 594, 498, 614), "red dice = new sound   blue dice = new beat   M/S = mute / solo", Txt(10.f, kMuted, EAlign::Near)));
 
   // ---------------------------------------------------------------- voice editor
   g->AttachControl(new Panel(IRECT(520, 74, 1284, 622), kPanel, kBorder, 10.f));
   g->AttachControl(new DynText(IRECT(532, 80, 900, 108), [&p]() { return std::string("Voice ") + std::to_string(p.mVoice + 1) + "  " + kVoiceNames[p.mVoice]; }, Txt(16.f, kText, EAlign::Near)));
-  g->AttachControl(new ITextControl(IRECT(880, 80, 950, 108), "Amount", Txt(10.f, kMuted, EAlign::Far)));
+  g->AttachControl(new Label(IRECT(880, 80, 950, 108), "Amount", Txt(10.f, kMuted, EAlign::Far)));
   g->AttachControl(new AmountSlider(IRECT(956, 80, 1072, 108), [&p]() { return p.mAmount; }, [&p](double v) { p.mAmount = v; }));
   g->AttachControl(new Button(IRECT(1078, 82, 1214, 106), "Randomize voice", [&p](IControl*) { p.RandomizeVoice(p.mVoice); }, nullptr, 11.f));
   g->AttachControl(new Button(IRECT(1218, 82, 1274, 106), "Undo", [&p](IControl*) { p.Undo(); }, nullptr, 11.f));
@@ -262,8 +262,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
         g.FillRoundRect(sel ? kRed : (mMouseIsOver ? kBorder : kRaised), mRECT, 6.f);
         g.DrawRoundRect(sel ? kRed : kBorderHi, mRECT, 6.f);
         char n[8]; if (mBus == kMasterSlot) snprintf(n, sizeof n, "MST"); else snprintf(n, sizeof n, "FX%d", mBus + 1);
-        g.DrawText(Txt(11.f, sel ? kBg : kText), n, IRECT(mRECT.L, mRECT.T + 2, mRECT.R, mRECT.MH() + 1));
-        g.DrawText(Txt(8.f, sel ? kBg : kMuted), Type().c_str(), IRECT(mRECT.L, mRECT.MH() - 1, mRECT.R, mRECT.B - 2));
+        DrawFit(g, Txt(11.f, sel ? kBg : kText), n, IRECT(mRECT.L, mRECT.T + 2, mRECT.R, mRECT.MH() + 1));
+        DrawFit(g, Txt(8.f, sel ? kBg : kMuted), Type().c_str(), IRECT(mRECT.L, mRECT.MH() - 1, mRECT.R, mRECT.B - 2));
       }
       std::string Type() const {
         char t[16]; const FmdApi* a = mP.Api(); if (!a) return "";
@@ -280,8 +280,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     };
     for (int b = 0; b <= kMasterSlot; b++) g->AttachControl(new BusTab(IRECT(1306 + b * 54.f, 104, 1306 + b * 54.f + 52, 144), p, b));
     // mode
-    g->AttachControl(new ITextControl(IRECT(1306, 150, 1354, 176), "Mode", Txt(10.f, kMuted, EAlign::Near)), kNoTag, "busmode");
-    g->AttachControl(new ITextControl(IRECT(1306, 150, 1574, 176), "Master insert, on the whole main mix", Txt(9.f, kMuted, EAlign::Near)), kNoTag, "mstnote");
+    g->AttachControl(new Label(IRECT(1306, 150, 1354, 176), "Mode", Txt(10.f, kMuted, EAlign::Near)), kNoTag, "busmode");
+    g->AttachControl(new Label(IRECT(1306, 150, 1574, 176), "Master insert, on the whole main mix", Txt(9.f, kMuted, EAlign::Near)), kNoTag, "mstnote");
     for (int m = 0; m < 2; m++) {
       auto* mb = new Button(IRECT(1356 + m * 110.f, 150, 1356 + m * 110.f + 108, 176), m ? "Insert" : "Send", [&p, m, setParamFromUI](IControl*) {
         if (p.mFxBus < kNumBuses) setParamFromUI(p.ParamForLxr(kBusMode[p.mFxBus]), m ? 0 : 1);
@@ -334,8 +334,8 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       const float cx = 1302 + i * 56.f, cy = 444;
       AddLxrControl(g, p, IRECT(cx, cy, cx + 56, cy + 70), gl[i].lxr, gl[i].label, "");
     }
-    g->AttachControl(new ITextControl(IRECT(1306, 518, 1574, 538), "Tempo follows your DAW.", Txt(10.f, kMuted, EAlign::Near)));
-    g->AttachControl(new ITextControl(IRECT(1306, 538, 1574, 558), "Morph blends toward the target kit.", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new Label(IRECT(1306, 518, 1574, 538), "Tempo follows your DAW.", Txt(10.f, kMuted, EAlign::Near)));
+    g->AttachControl(new Label(IRECT(1306, 538, 1574, 558), "Morph blends toward the target kit.", Txt(10.f, kMuted, EAlign::Near)));
     g->AttachControl(new Button(IRECT(1306, 576, 1438, 604), "Import kit file...", [&p](IControl* c) {
       WDL_String file, dir; c->GetUI()->PromptForFile(file, dir, EFileAction::Open, "SND snd", [&p](const WDL_String& f, const WDL_String&) {
         if (f.GetLength()) { bool ok = false; p.Engine().WithEngine([&](const FmdApi& a) { ok = a.fileImportKit(f.Get(), p.mKitSlot); }); if (ok) p.LoadKit(p.mKitSlot); } });
@@ -391,7 +391,7 @@ void BuildUI(IGraphics* g, FMDrum81& p)
       void Draw(IGraphics& g) override {
         const bool sel = mP.mTrack == mT, muted = mP.Api()->seqIsMuted(mT);
         g.FillRect(muted ? kBorder : kRed, IRECT(mRECT.L, mRECT.T + 3, mRECT.L + 4, mRECT.B - 5));
-        g.DrawText(Txt(11.f, sel ? kText : (muted ? kMuted : kTextDim), EAlign::Near), kTrackNames[mT], IRECT(mRECT.L + 9, mRECT.T, mRECT.R, mRECT.B - 2));
+        DrawFit(g, Txt(11.f, sel ? kText : (muted ? kMuted : kTextDim), EAlign::Near), kTrackNames[mT], IRECT(mRECT.L + 9, mRECT.T, mRECT.R, mRECT.B - 2));
         if (sel) g.DrawLine(kBlue, mRECT.L + 9, mRECT.B - 3, mRECT.R - 6, mRECT.B - 3, nullptr, 1.5f);
       }
       bool IsDirty() override { const int s = (mP.mTrack == mT) * 2 + mP.Api()->seqIsMuted(mT); if (s != mLast) { mLast = s; return true; } return false; }
@@ -464,12 +464,12 @@ void BuildUI(IGraphics* g, FMDrum81& p)
     if (!n) s += "empty - add patterns, then turn on Song mode to play them in order";
     return s;
   }, Txt(10.f, kTextDim, EAlign::Near)));
-  g->AttachControl(new ITextControl(IRECT(26, 950, 1326, 976), "Click a step to turn it on/off and select it (drag to paint, Alt-click to only select). Brightness = velocity; marks show ratchet, probability, blue dot = lock.", Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new Label(IRECT(26, 950, 1326, 976), "Click a step to turn it on/off and select it (drag to paint, Alt-click to only select). Brightness = velocity; marks show ratchet, probability, blue dot = lock.", Txt(10.f, kMuted, EAlign::Near)));
 
   // ---------------------------------------------------------------- patterns
   g->AttachControl(new Panel(IRECT(1348, 634, 1584, 986), kPanel, kBorder, 10.f, "PATTERNS"));
   g->AttachControl(new PatternBank(IRECT(1358, 664, 1574, 900), p));
-  g->AttachControl(new ITextControl(IRECT(1358, 900, 1574, 920), "Click to queue; red = playing", Txt(10.f, kMuted, EAlign::Near)));
+  g->AttachControl(new Label(IRECT(1358, 900, 1574, 920), "Click to queue; red = playing", Txt(10.f, kMuted, EAlign::Near)));
   g->AttachControl(new MenuButton(IRECT(1358, 924, 1464, 950), []() { return std::string("Copy to..."); },
     [](IPopupMenu& m) { for (int i = 0; i < kNumPatterns; i++) m.AddItem(PatternName(i).c_str()); },
     [&p](int dst, MenuButton*) { p.Engine().PostCmd(EngineHost::kCmdPatternCopy, p.EditPattern(), dst); }, 11.f));
