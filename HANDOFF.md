@@ -167,3 +167,15 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   parameter. Its CMakeLists builds `../Oddstep/src` and `../Oddstep/engine`. IDs: `OdS1`, class `OddstepOne`.
   The AU test is shared (`-DODD_SUBTYPE`, `-DODD_CLICK_Y`, `-DODD_NOTE`).
 - CI starts only for the owner's actions on the pull request (close/reopen it), not for pushes from a session.
+
+## OddArp (`OddArp/`, 1.0.0 in progress)
+
+- MIDI effect like Oddstep (`aumi`, `OdAr`). Engine `engine/oddarp_engine.*`: `Sequence` (mode + octave span),
+  `CollectArp` (pure: held notes + start tick + song range -> notes), `Player` (keys, Hold latch, free-running clock
+  when the transport is stopped). Fixed-size buffers on the audio thread.
+- Chances: knob x lane ("Knobs + lanes"), knobs only, or lanes only. Lanes that would act on their own (jump,
+  ratchet, repeats, gate, gate chance) start muted; drawing un-mutes. Muted = 100% with knobs, "never" alone.
+- Buttons/theme come from `../Oddstep/src/ui` (include path via the engine library). The AU test is Oddstep's with
+  `-DODD_ARP=1 -DODD_VIEW_H=732`: it plays C-E-G in and counts the arp out.
+- Capture and Slip (all three plug-ins): replay the rolls/steps of the last N ticks before the capture point
+  (`Captured()`/`CapturedCount()`); Slip re-rolls a tick for one pass. Drag MIDI starts at the capture point.

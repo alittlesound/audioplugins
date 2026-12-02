@@ -38,6 +38,13 @@ tracks (in a track's settings); Randomize step.
 when a roll goes too far. **Seed**: off, the chances roll again every time round; on, every pass plays
 the same rolls (and Drag MIDI exports exactly those). The dice button next to it rolls a new seed.
 
+## Capture and Slip
+
+**Capture** keeps looping the last 2-64 steps each track played, exactly as you heard them (notes,
+pitch moves, ratchets); click it again to let go. **Slip** gives each captured step a chance, each time
+round, to play fresh dice, so the loop slowly drifts. Lane **M** buttons switch a lane off (its neutral
+value is used) without losing what you drew; Alt-click: that lane on every track.
+
 ## Drag MIDI
 
 Drag the red button into the DAW for 1-32 bars of every track (each on its channel); drag a track's

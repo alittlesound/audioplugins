@@ -11,6 +11,12 @@
 #include <initializer_list>
 
 // Built for Oddstep by default; Oddstep One's workflow passes its own subtype, click point and note.
+#ifndef ODD_ARP
+#define ODD_ARP 0
+#endif
+#ifndef ODD_VIEW_H
+#define ODD_VIEW_H 804       // editor height at 100%
+#endif
 #ifndef ODD_SUBTYPE
 #define ODD_SUBTYPE 'OdSp'
 #define ODD_CLICK_Y 180      // track A, step 1 (layout pixels)
@@ -83,7 +89,11 @@ static OSStatus MidiOut(void*, const AudioTimeStamp*, UInt32, const MIDIPacketLi
   for (UInt32 i = 0; i < list->numPackets; i++) {
     for (UInt16 k = 0; k + 2 < p->length; k += 3) {
       const Byte s = p->data[k] & 0xF0;
+#if ODD_ARP
+      if (s == 0x90 && p->data[k + 2] > 0) { gNoteOns++; const int n = p->data[k + 1]; if ((n != 60 && n != 64 && n != 67) || (p->data[k] & 15) != 0) gWrongNote++; }
+#else
       if (s == 0x90 && p->data[k + 2] > 0) { gNoteOns++; if (p->data[k + 1] != ODD_NOTE || (p->data[k] & 15) != 0) gWrongNote++; }
+#endif
       else if (s == 0x80 || (s == 0x90 && p->data[k + 2] == 0)) gNoteOffs++;
     }
     p = MIDIPacketNext(p);
@@ -141,7 +151,7 @@ int main(int argc, char** argv)
     NSView* v = [factory uiViewForAudioUnit:au withSize:NSMakeSize(0, 0)];
     if (!v) { printf("FAIL: the AU returned no editor view\n"); return 1; }
     printf("view: %.0f x %.0f\n", v.frame.size.width, v.frame.size.height);
-    if (std::fabs(v.frame.size.width - 1200) > 1 || std::fabs(v.frame.size.height - 804) > 1) { printf("FAIL: expected 1200 x 804 (100%%)\n"); return 1; }
+    if (std::fabs(v.frame.size.width - 1200) > 1 || std::fabs(v.frame.size.height - ODD_VIEW_H) > 1) { printf("FAIL: expected 1200 x %d (100%%)\n", ODD_VIEW_H); return 1; }
 
     NSWindow* w = [[NSWindow alloc] initWithContentRect:v.frame styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     [w setContentView:v];
@@ -153,11 +163,20 @@ int main(int argc, char** argv)
     printf("before: red %ld, light %ld\n", red0, light);
     if (light < 1000) { printf("FAIL: the editor drew (almost) nothing\n"); return 1; }
 
+#if ODD_ARP
+    // an arpeggiator: hold C-E-G (MIDI in), expect the arp of it out
+    for (int n : { 60, 64, 67 }) MusicDeviceMIDIEvent(au, 0x90, (UInt32)n, 100, 0);
+    pump(1.0);
+    red1 = red0 + 1;
+#else
     Click(w, v, 332, ODD_CLICK_Y);     // step 1
     pump(1.0);
+#if !ODD_ARP
     Capture(w, v, argc > 2 ? argv[2] : nullptr, &red1, &light);
     printf("after the click: red %ld\n", red1);
+#endif
     if (red1 <= red0) { printf("FAIL: clicking a step did not turn it on\n"); return 1; }
+#endif
 
     // two seconds of transport: four bars of a one-step pattern -> 4 notes (pattern length 16)
     static float L[512], R[512];
@@ -178,13 +197,20 @@ int main(int argc, char** argv)
     pump(0.5);   // let the audio side pick up the edit
     if (!render((int)(8.0 * gRate / 512))) return 1;   // 8 seconds = 4 bars at 120 BPM
     printf("MIDI out: %d note-ons, %d note-offs\n", gNoteOns, gNoteOffs);
+#if ODD_ARP
+    if (gNoteOns < 60 || gNoteOns > 68) { printf("FAIL: expected about 64 arp notes (1/16 for 8 seconds at 120 BPM)\n"); return 1; }
+#else
     if (gNoteOns < 3 || gNoteOns > 5) { printf("FAIL: expected about 4 notes\n"); return 1; }
+#endif
     if (gWrongNote) { printf("FAIL: %d notes were not C1 on channel 1\n", gWrongNote); return 1; }
     gPlaying = false;
+#if ODD_ARP
+    for (int n : { 60, 64, 67 }) MusicDeviceMIDIEvent(au, 0x80, (UInt32)n, 0, 0);   // keys up: the arp stops
+#endif
     if (!render(4)) return 1;
     const int onsWhenStopped = gNoteOns;
     if (!render(200)) return 1;
-    if (gNoteOns != onsWhenStopped) { printf("FAIL: notes while the transport is stopped\n"); return 1; }
+    if (gNoteOns != onsWhenStopped) { printf("FAIL: notes after stopping\n"); return 1; }
     if (gNoteOffs < gNoteOns) { printf("FAIL: %d notes never ended\n", gNoteOns - gNoteOffs); return 1; }
 
     [w orderOut:nil];
