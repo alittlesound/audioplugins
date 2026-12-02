@@ -185,6 +185,25 @@ static void TestPlayer()
   CHECK(p.Held(hh, kMaxHeld) == 1 && hh[0].note == 70);
 }
 
+// a host whose positions drift from the plug-in's sample rate (8%): no notes lost, none doubled
+static void TestDrift()
+{
+  Settings s;
+  Player p; p.Reset(48000);
+  std::vector<MidiOut> out;
+  p.NoteOn(1, 60, 100, 0); p.NoteOn(1, 64, 100, 0); p.NoteOn(1, 67, 100, 0);
+  const double hostPps = 120.0 / 60.0 / 44100.0;   // the host thinks it runs at 44.1 kHz
+  int ons = 0; std::vector<int> order;
+  for (long f = 0; f * hostPps < 16.0; f += 512) {
+    out.clear();
+    p.Process(s, true, f * hostPps, 120, 512, out);
+    for (auto& m : out) if ((m.status & 0xF0) == 0x90) { ons++; order.push_back(m.data1); }
+  }
+  CHECK(ons >= 63 && ons <= 65);
+  bool up = true; for (size_t i = 0; i < order.size(); i++) up &= order[i] == (int[]){ 60, 64, 67 }[i % 3];
+  CHECK(up);   // the arp kept its place (no restarts)
+}
+
 static void TestExport()
 {
   Settings s;
@@ -202,6 +221,7 @@ int main()
   TestJumpsRatchetsGate();
   TestCaptureSeed();
   TestPlayer();
+  TestDrift();
   TestExport();
   std::printf(gFail ? "%d check(s) failed\n" : "all arp engine tests passed\n", gFail);
   return gFail ? 1 : 0;

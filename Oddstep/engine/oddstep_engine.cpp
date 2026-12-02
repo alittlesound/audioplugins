@@ -252,8 +252,11 @@ void Player::Process(const Pattern& p, bool playing, double ppqStart, double tem
   }
   const double ppqPerSample = tempo / 60.0 / mSampleRate;
   const double ppqEnd = ppqStart + nFrames * ppqPerSample;
-  // a jump (loop, locate, first block): stop what is sounding
-  if (mExpectedPpq < 0 || std::fabs(ppqStart - mExpectedPpq) > 2.0 * ppqPerSample + 1e-9) AllNotesOff(out, 0);
+  // a jump (loop, locate, first block): stop what is sounding. A small mismatch between blocks (host
+  // drift, rounding) is not a jump: notes are taken from where the last block ended, so none are lost.
+  const bool jump = mExpectedPpq < 0 || std::fabs(ppqStart - mExpectedPpq) > std::max(2.0 * ppqPerSample, 0.5 * nFrames * ppqPerSample) + 1e-9;
+  if (jump) AllNotesOff(out, 0);
+  const double ppqFrom = jump ? ppqStart : mExpectedPpq;
   mWasPlaying = true;
   mExpectedPpq = ppqEnd;
 
@@ -278,7 +281,7 @@ void Player::Process(const Pattern& p, bool playing, double ppqStart, double tem
   }
   // new notes
   mScratch.clear();
-  CollectNotes(p, ppqStart, ppqEnd, mScratch, &mScale);
+  if (ppqEnd > ppqFrom) CollectNotes(p, ppqFrom, ppqEnd, mScratch, &mScale);
   for (const NoteEvent& e : mScratch) {
     // the same note still sounding: end it first
     for (size_t i = 0; i < mHeld.size(); i++) {

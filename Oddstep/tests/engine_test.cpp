@@ -318,6 +318,23 @@ static void TestCaptureSlipMutes()
   CHECK(!f1.empty() && !f2.empty());
 }
 
+static void TestDrift()
+{
+  Pattern p = Fresh();
+  p.length = 16;
+  for (int i = 0; i < 16; i++) p.tracks[0].steps[i].on = 1;
+  Player pl; pl.Reset(48000);
+  std::vector<MidiOut> out;
+  const double hostPps = 120.0 / 60.0 / 44100.0;
+  int ons = 0;
+  for (long f = 0; f * hostPps < 16.0; f += 512) {
+    out.clear();
+    pl.Process(p, true, f * hostPps, 120, 512, out);
+    for (auto& m : out) if ((m.status & 0xF0) == 0x90) ons++;
+  }
+  CHECK(ons == 64 || ons == 65);   // 64 steps, plus the next bar's first when the last block reaches past beat 16
+}
+
 int main()
 {
   TestScales();
@@ -329,6 +346,7 @@ int main()
   TestPlayerLoopAndScale();
   TestExport();
   TestCaptureSlipMutes();
+  TestDrift();
   std::printf(gFail ? "%d check(s) failed\n" : "all engine tests passed\n", gFail);
   return gFail ? 1 : 0;
 }

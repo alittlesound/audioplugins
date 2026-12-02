@@ -262,16 +262,21 @@ void Player::Process(const Settings& s, bool playing, double ppqStart, double te
   if (tempo <= 0) tempo = 120.0;
   const double pps = tempo / 60.0 / mSampleRate;
   // the host's position while it plays; our own clock while it is stopped
-  double start;
+  const double span = nFrames * pps;
+  double start, from;
   if (playing) {
     start = ppqStart;
-    if (!mWasPlaying || mExpected < 0 || std::fabs(start - mExpected) > 2.0 * pps + 1e-9) { AllNotesOff(out, 0); mNeedStart = true; }
+    // a locate or loop is a jump; a small mismatch between blocks (host drift, rounding) is not, and the
+    // notes are taken from where the last block ended so none fall into a gap or play twice
+    const bool jump = !mWasPlaying || mExpected < 0 || std::fabs(start - mExpected) > std::max(2.0 * pps, 0.5 * span) + 1e-9;
+    if (jump) { AllNotesOff(out, 0); mNeedStart = true; }
+    from = jump ? start : mExpected;
   } else {
     if (mWasPlaying) { AllNotesOff(out, 0); mNeedStart = true; }
-    start = mFree;
+    start = from = mFree;
   }
   mWasPlaying = playing;
-  const double end = start + nFrames * pps;
+  const double end = start + span;
   mExpected = end;
   mFree = end;
   mPos = start;
@@ -290,7 +295,7 @@ void Player::Process(const Settings& s, bool playing, double ppqStart, double te
   if (mNumLatched == 0) { mNeedStart = true; mLaneStep = -1; }
   else if (mNeedStart) {
     // a new chord starts on the next tick (or keeps its place in the song without Retrigger)
-    mStartTick = s.retrigger ? (int64_t)std::ceil(start * spq - 1e-9) : 0;
+    mStartTick = s.retrigger ? (int64_t)std::ceil(from * spq - 1e-9) : 0;
     mNeedStart = false;
   }
 
@@ -304,7 +309,7 @@ void Player::Process(const Settings& s, bool playing, double ppqStart, double te
     else i++;
   }
   mScratch.clear();
-  if (mNumLatched > 0) CollectArp(s, mLatched, mNumLatched, mStartTick, start, end, mScratch);
+  if (mNumLatched > 0 && end > from) CollectArp(s, mLatched, mNumLatched, mStartTick, from, end, mScratch);
   for (const NoteEvent& e : mScratch) {
     for (size_t i = 0; i < mSounding.size(); i++)
       if (mSounding[i].channel == e.channel && mSounding[i].note == e.note) {
