@@ -29,4 +29,30 @@ constexpr float kFontBump = 6.f;
 inline IText Txt(float size, const IColor& c = kText, EAlign a = EAlign::Center, EVAlign v = EVAlign::Middle)
 { return IText(size + kFontBump, c, "Roboto-Regular", a, v); }
 
+// Window sizes (the layout is 1600 x 1000; the buttons are named after the window, not the drawing scale)
+constexpr int kNumScales = 4;
+constexpr float kScales[kNumScales] = { 0.5625f, 0.75f, 1.125f, 1.5f };
+inline const char* const kScaleNames[kNumScales] = { "75%", "100%", "150%", "200%" };
+constexpr float kDefaultScale = 0.75f;
+
+// At the smallest size all text is drawn larger, so it stays readable on a laptop screen.
+constexpr float kSmallTextBoost = 1.25f;
+inline float TextBoost(const IGraphics& g) { return g.GetDrawScale() < 0.6f ? kSmallTextBoost : 1.f; }
+
+// The text made smaller, if need be, so that s fits in maxW (the 75% size draws text larger than the layout).
+inline IText Fit(IGraphics& g, IText t, const char* s, float maxW)
+{
+  IRECT b;
+  const float w = g.MeasureText(t, s, b);
+  if (w > maxW && w > 0) t.mSize *= maxW / w;
+  return t;
+}
+
+// All panel text goes through here: the small-size boost, then shrunk only if it would not fit r.
+inline void DrawFit(IGraphics& g, IText t, const char* s, const IRECT& r)
+{
+  t.mSize *= TextBoost(g);
+  g.DrawText(Fit(g, t, s, r.W() - 2.f), s, r);
+}
+
 }} // namespace fmd::ui

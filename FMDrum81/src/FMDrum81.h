@@ -75,7 +75,7 @@ public:
   int mTrack = 0;        // selected sequencer track (0-6)
   int mStep = 0;         // selected step
   double mAmount = 0.5;  // randomize amount
-  float mScale = 1.f;
+  float mScale = 0.75f;   // ui::kDefaultScale, the "100%" button (1200 x 750 points)
   int mKitSlot = 0;
   int mFxBus = 0;        // FX slot shown in the FX panel (0-3 = FX1-FX4, 4 = master)
 
