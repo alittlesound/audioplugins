@@ -60,6 +60,10 @@ static OSStatus Transport2(void*, Boolean* playing, Boolean* recording, Boolean*
   if (cycleEnd) *cycleEnd = 0;
   return noErr;
 }
+static OSStatus Transport1(void*, Boolean* playing, Boolean* changed, Float64* sampleInTimeline, Boolean* cycling,
+                           Float64* cycleStart, Float64* cycleEnd) {
+  return Transport2(nullptr, playing, nullptr, changed, sampleInTimeline, cycling, cycleStart, cycleEnd);
+}
 static OSStatus MusicalTime(void*, UInt32* deltaNext, Float32* num, UInt32* den, Float64* downBeat) {
   if (deltaNext) *deltaNext = 0;
   if (num) *num = 4;
@@ -108,6 +112,7 @@ int main(int argc, char** argv)
     HostCallbackInfo hc = {};
     hc.beatAndTempoProc = BeatAndTempo;
     hc.musicalTimeLocationProc = MusicalTime;
+    hc.transportStateProc = Transport1;     // iPlug2 reads this one; Logic provides both
     hc.transportStateProc2 = Transport2;
     e = AudioUnitSetProperty(au, kAudioUnitProperty_HostCallbacks, kAudioUnitScope_Global, 0, &hc, sizeof hc);
     printf("host callbacks: %d\n", (int)e);
