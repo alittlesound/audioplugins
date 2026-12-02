@@ -68,14 +68,6 @@ jobs:
           & testhost\clap_win_test.exe "$PWD\build\out\Mist.clap" "$PWD\editor-closed.bmp" --size 1200 612 --drawer 64 571 1080 "$PWD\editor-open.bmp"
           if ($LASTEXITCODE) { exit 1 }
 
-      - name: Screenshots into the log (temporary, for review)
-        if: always()
-        run: |
-          for f in editor-closed.bmp editor-open.bmp; do
-            test -f "$f" || continue
-            echo "=== $f"; magick "$f" -resize 50% png:- | base64 -w0; echo; echo "=== end"
-          done
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
