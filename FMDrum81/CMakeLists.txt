@@ -35,6 +35,26 @@ set(_deploy ${CMAKE_OSX_DEPLOYMENT_TARGET})
 if(NOT _deploy)
   set(_deploy 10.13)
 endif()
+if(WIN32)
+  # Windows: the copies are compiled with clang-cl (the firmware is GNU C) and kept apart by renaming
+  # their symbols with LLVM's tools (see build_engines.py). Needs LLVM for Windows (x64).
+  set(_llvm_hints "$ENV{ProgramFiles}/LLVM/bin" "C:/Program Files/LLVM/bin")
+  find_program(FMD_CLANG_CL clang-cl HINTS ${_llvm_hints} REQUIRED)
+  find_program(FMD_LLVM_OBJCOPY llvm-objcopy HINTS ${_llvm_hints} REQUIRED)
+  find_program(FMD_LLVM_NM llvm-nm HINTS ${_llvm_hints} REQUIRED)
+  find_program(FMD_LLVM_LIB llvm-lib HINTS ${_llvm_hints} REQUIRED)
+  set(FMD_ENGINE_LIB ${FMD_ENGINE_DIR}/fmd_engines_win.lib)
+  add_custom_command(
+    OUTPUT ${FMD_ENGINE_LIB} ${FMD_ENGINE_DIR}/fmd_engines.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/engine/tools/build_engines.py
+            --out ${FMD_ENGINE_DIR} --instances ${FMD_ENGINE_COPIES} --cc ${FMD_CLANG_CL}
+            --objcopy ${FMD_LLVM_OBJCOPY} --nm ${FMD_LLVM_NM} --lib ${FMD_LLVM_LIB}
+    DEPENDS ${FMD_ENGINE_DEPS} ${CMAKE_CURRENT_SOURCE_DIR}/engine/tools/build_engines.py
+    COMMENT "Building ${FMD_ENGINE_COPIES} copies of the FMDrum81 engine"
+    VERBATIM)
+  add_library(fmdengines STATIC ${FMD_ENGINE_DIR}/fmd_engines.c)
+  target_link_libraries(fmdengines PUBLIC ${FMD_ENGINE_LIB})
+else()
 add_custom_command(
   OUTPUT ${FMD_ENGINE_OBJS} ${FMD_ENGINE_DIR}/fmd_engines.c
   COMMAND ${CMAKE_COMMAND} -E env CC=${CMAKE_C_COMPILER} MACOSX_DEPLOYMENT_TARGET=${_deploy}
@@ -44,9 +64,22 @@ add_custom_command(
   COMMENT "Building ${FMD_ENGINE_COPIES} copies of the FMDrum81 engine"
   VERBATIM)
 add_library(fmdengines STATIC ${FMD_ENGINE_OBJS} ${FMD_ENGINE_DIR}/fmd_engines.c)
+endif()
 set_target_properties(fmdengines PROPERTIES POSITION_INDEPENDENT_CODE ON LINKER_LANGUAGE C)
 target_include_directories(fmdengines PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/engine/port/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+if(MSVC)
+  add_compile_options(/utf-8)   # sources are UTF-8
+endif()
+if(WIN32)
+  add_compile_definitions(_USE_MATH_DEFINES NOMINMAX)   # M_PI; keep std::min/max usable next to windows.h
+endif()
+if(WIN32)
+  set(FMD_FORMATS VST3 CLAP)    # Windows: no Audio Unit; the standalone app is not shipped
+else()
+  set(FMD_FORMATS APP VST3 CLAP AU)
+endif()
 
 iplug_add_plugin(${PROJECT_NAME}
   SOURCES
@@ -60,6 +93,6 @@ iplug_add_plugin(${PROJECT_NAME}
     config.h
   RESOURCES
     resources/fonts/Roboto-Regular.ttf
-  FORMATS APP VST3 CLAP AU
+  FORMATS ${FMD_FORMATS}
   LINK fmdengines
 )

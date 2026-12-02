@@ -1,4 +1,4 @@
-# Alloy 1.0.0 for macOS
+# Alloy 1.0.0 for macOS and Windows
 
 Modal synthesis voice: bow, blow and strike exciters into a resonator (Modal, String, Sympathetic Strings, and the
 module's hidden Dark Voice), and sixteen LFOs with tempo sync and audio-rate modes. VST3, Audio Unit and CLAP; Apple
@@ -17,5 +17,8 @@ modest.
 
 Install: see [INSTALL-mac.txt](INSTALL-mac.txt). Build it yourself: `./build-mac.sh` (needs the Xcode Command Line
 Tools, CMake and Ninja). Tests without a DAW: `tests/run_tests.sh`.
+
+Windows (64-bit Windows 10 or 11, VST3 and CLAP): see [INSTALL-windows.txt](INSTALL-windows.txt). It is built and
+tested by `.github/workflows/alloy-windows.yml` (MSVC; the engine tests run there too).
 
 Licence: MIT ([LICENSE](LICENSE)); third-party code and credits: [NOTICE.md](NOTICE.md).

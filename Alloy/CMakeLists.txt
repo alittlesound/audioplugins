@@ -8,6 +8,16 @@ endif()
 include(${IPLUG2_DIR}/iPlug2.cmake)
 find_package(iPlug2 REQUIRED)
 
+if(MSVC)
+  add_compile_options(/utf-8)   # sources are UTF-8
+endif()
+if(WIN32)
+  add_compile_definitions(_USE_MATH_DEFINES NOMINMAX)   # M_PI; keep std::min/max usable next to windows.h
+  set(PLUG_FORMATS VST3 CLAP)   # Windows: no Audio Unit; the standalone app is not shipped
+else()
+  set(PLUG_FORMATS APP VST3 CLAP AU)
+endif()
+
 # ---- the sound engine (Emilie Gillet's elements + stmlib, and the MPC version's panel, LFOs and MIDI) ----
 set(E engine/elements)
 add_library(alloyengine STATIC
@@ -17,7 +27,13 @@ add_library(alloyengine STATIC
 target_include_directories(alloyengine PUBLIC engine PRIVATE engine/mpc)
 # TEST selects stmlib's portable code (no ARM intrinsics), as in the MPC build.
 target_compile_definitions(alloyengine PUBLIC TEST)
-target_compile_options(alloyengine PRIVATE -O2 -w)
+if(MSVC)
+  # MSVC: /fp:precise never fuses multiply-adds, and MSVC does no type-based alias analysis. msvc_compat.h
+  # drops the engine's GCC __attribute__s.
+  target_compile_options(alloyengine PRIVATE /O2 /fp:precise /w /FI${CMAKE_CURRENT_SOURCE_DIR}/engine/msvc_compat.h)
+else()
+  target_compile_options(alloyengine PRIVATE -O2 -w)
+endif()
 set_target_properties(alloyengine PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_STANDARD 14)
 
 iplug_add_plugin(${PROJECT_NAME}
@@ -34,6 +50,6 @@ iplug_add_plugin(${PROJECT_NAME}
     resources/fonts/TitilliumWeb-Regular.ttf
     resources/fonts/TitilliumWeb-SemiBold.ttf
     resources/fonts/TitilliumWeb-Bold.ttf
-  FORMATS APP VST3 CLAP AU
+  FORMATS ${PLUG_FORMATS}
   LINK alloyengine
 )

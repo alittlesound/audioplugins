@@ -174,6 +174,9 @@ const int16_t* lookup_table_int16_table[] = {
 
 
 const uint32_t* lookup_table_uint32_table[] = {
+#if defined(_MSC_VER)
+  NULL,  // Windows (MSVC) port: MSVC rejects an empty array; the table is unused
+#endif
 };
 
 const float lut_sine[] = {

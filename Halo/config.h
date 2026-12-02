@@ -4,7 +4,7 @@
 #define PLUG_VERSION_STR "1.0.2"
 #define PLUG_UNIQUE_ID 'HaLo'
 #define PLUG_MFR_ID 'Alts'
-#define PLUG_URL_STR "https://github.com/alittlesound/macplugins"
+#define PLUG_URL_STR "https://github.com/alittlesound/audioplugins"
 #define PLUG_EMAIL_STR ""
 #define PLUG_COPYRIGHT_STR "Copyright 2026 alittlesound. MIT licence. Resonator DSP by Emilie Gillet (MIT)."
 #define PLUG_CLASS_NAME Halo
@@ -44,8 +44,8 @@
 #define AAX_PLUG_CATEGORY_STR "Synth"
 #define AAX_AOS_STRS ""
 #define VST3_SUBCATEGORY "Instrument|Synth"
-#define CLAP_MANUAL_URL "https://github.com/alittlesound/macplugins"
-#define CLAP_SUPPORT_URL "https://github.com/alittlesound/macplugins/issues"
+#define CLAP_MANUAL_URL "https://github.com/alittlesound/audioplugins"
+#define CLAP_SUPPORT_URL "https://github.com/alittlesound/audioplugins/issues"
 #define CLAP_DESCRIPTION "Resonator instrument: six resonator models played from MIDI, with eight LFOs"
 #define CLAP_FEATURES "instrument", "synthesizer"
 

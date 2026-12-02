@@ -366,11 +366,17 @@ const float* lookup_table_table[] = {
 
 
 const int16_t* lookup_table_i16_table[] = {
+#if defined(_MSC_VER)
+  NULL,  // Windows (MSVC) port: MSVC rejects an empty array; the table is unused
+#endif
 };
 
 
 
 const int8_t* lookup_table_i8_table[] = {
+#if defined(_MSC_VER)
+  NULL,  // Windows (MSVC) port: MSVC rejects an empty array; the table is unused
+#endif
 };
 
 const int16_t wav_integrated_waves[] = {

@@ -4,7 +4,7 @@
 #define PLUG_VERSION_STR "1.0.0"
 #define PLUG_UNIQUE_ID 'DrPl'
 #define PLUG_MFR_ID 'Alts'
-#define PLUG_URL_STR "https://github.com/alittlesound/macplugins"
+#define PLUG_URL_STR "https://github.com/alittlesound/audioplugins"
 #define PLUG_EMAIL_STR ""
 #define PLUG_COPYRIGHT_STR "Copyright 2026 alittlesound. MIT licence. Texture DSP by Emilie Gillet (MIT)."
 #define PLUG_CLASS_NAME Droplets
@@ -46,8 +46,8 @@
 #define AAX_PLUG_CATEGORY_STR "Effect"
 #define AAX_AOS_STRS ""
 #define VST3_SUBCATEGORY "Fx|Delay"
-#define CLAP_MANUAL_URL "https://github.com/alittlesound/macplugins"
-#define CLAP_SUPPORT_URL "https://github.com/alittlesound/macplugins/issues"
+#define CLAP_MANUAL_URL "https://github.com/alittlesound/audioplugins"
+#define CLAP_SUPPORT_URL "https://github.com/alittlesound/audioplugins/issues"
 #define CLAP_DESCRIPTION "Granular texture effect: four modes, freeze, twelve LFOs, MIDI for Pitch Follow and TRIG"
 #define CLAP_FEATURES "audio-effect", "granular", "delay", "reverb"
 

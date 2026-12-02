@@ -15,7 +15,11 @@
 #include "Soundengine/config.h"
 #include "math.h"
 //--------------------------------------------------
+#ifdef FMD_DESKTOP /* FMDrum81: MSVC-ABI compilers (Windows) never emit a C inline function that only other files call */
+IN_ITCM_RAM void setDistortionShape(Distortion *dist, float shape)
+#else
 IN_ITCM_RAM __inline void setDistortionShape(Distortion *dist, float shape)
+#endif
 {
 	shape -= 0.0078125; //to prevent division by 0
 	dist->shape = 2*(shape)/(1-(shape));

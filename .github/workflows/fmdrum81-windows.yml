@@ -1,0 +1,129 @@
+# Builds FMDrum81 for Windows (x64: VST3 and CLAP), tests it, and publishes the plug-ins as a download.
+name: FMDrum81 Windows
+
+on:
+  push:
+    paths: [ "FMDrum81/**", "tools/windows/**", ".github/workflows/fmdrum81-windows.yml" ]
+    tags: [ "fmdrum81-v*" ]
+  pull_request:
+    paths: [ "FMDrum81/**", "tools/windows/**", ".github/workflows/fmdrum81-windows.yml" ]
+  workflow_dispatch:
+  workflow_call:
+
+env:
+  IPLUG2_COMMIT: bae0ef8dae862d181e19abfbe38fcab24e36db8e
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get iPlug2 and the plug-in SDKs
+        run: |
+          git clone https://github.com/iPlug2/iPlug2.git iPlug2
+          git -C iPlug2 checkout "$IPLUG2_COMMIT"
+          cd iPlug2/Dependencies/IPlug && ./download-vst3-sdk.sh && ./download-clap-sdks.sh
+
+      - name: Visual Studio build environment (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Check LLVM (clang-cl builds the engine copies)
+        run: |
+          export PATH="/c/Program Files/LLVM/bin:$PATH"
+          clang-cl --version
+          llvm-objcopy --version | head -1
+
+      - name: Build (x64)
+        id: build
+        run: |
+          pip install ninja
+          cmake -S FMDrum81 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DIPLUG2_DIR="$PWD/iPlug2"
+          cmake --build build --target FMDrum81-vst3 FMDrum81-clap
+          ls -R build/out
+
+      - name: Engine tests (timing, loops, state, several instances)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path \tmp\fmd_data | Out-Null
+          New-Item -ItemType Directory -Force -Path build\tests | Out-Null
+          $E = "build\fmd_engines"
+          $flags = @('/nologo','/EHsc','/std:c++17','/utf-8','/O2','/MT','/Zi','/D_USE_MATH_DEFINES','/DNOMINMAX','/D_CRT_SECURE_NO_WARNINGS','-IFMDrum81\engine\port\include','-IFMDrum81\src')
+          $failed = @()
+          foreach ($t in 'state_test','multi_instance_test','host_sim_test','loop_test','pattern_switch_test','multiout_test','step_lock_test') {
+            Write-Host "== $t"
+            $src = @("FMDrum81\tests\$t.cpp")
+            if ($t -notin 'state_test','multi_instance_test') { $src += 'FMDrum81\src\EngineHost.cpp' }
+            cl @flags @src "$E\fmd_engines.c" "$E\fmd_engines_win.lib" "/Fe:build\tests\$t.exe" /Fobuild\tests\ /link /DEBUG
+            if ($LASTEXITCODE) { $failed += "$t (compile)"; continue }
+            & "build\tests\$t.exe"
+            if ($LASTEXITCODE) { Write-Host ("exit code 0x{0:X8}" -f $LASTEXITCODE); $failed += $t }
+          }
+          if ($failed.Count) { Write-Host "FAILED: $failed"; exit 1 }
+
+      - name: Get Mesa (software OpenGL, the runner has no GPU)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R pal1000/mesa-dist-win -p "mesa3d-*-release-msvc.7z" -O mesa.7z
+          7z x -y -omesa mesa.7z > /dev/null
+          ls mesa/x64
+
+      - name: Play notes and open the editor (CLAP test host)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path testhost | Out-Null
+          Copy-Item mesa\x64\*.dll testhost\
+          cl /nologo /EHsc /std:c++17 /O2 /MT /D_CRT_SECURE_NO_WARNINGS -IiPlug2\Dependencies\IPlug\CLAP_SDK\include tools\windows\clap_win_test.cpp user32.lib gdi32.lib "/Fe:testhost\clap_win_test.exe" /Fotesthost\
+          if ($LASTEXITCODE) { exit 1 }
+          $env:GALLIUM_DRIVER = "llvmpipe"
+          & testhost\clap_win_test.exe "$PWD\build\out\FMDrum81.clap" "$PWD\editor-windows.bmp"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FMDrum81-windows-editor-screenshot
+          path: editor-windows.bmp
+          if-no-files-found: ignore
+
+      - name: Validate VST3 and CLAP (pluginval)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          .\pluginval\pluginval.exe --strictness-level 5 --validate-in-process --skip-gui-tests "$PWD\build\out\FMDrum81.vst3"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\FMDrum81 | Out-Null
+          Copy-Item -Recurse build\out\FMDrum81.vst3 dist\FMDrum81\
+          Copy-Item build\out\FMDrum81.clap dist\FMDrum81\
+          Copy-Item FMDrum81\INSTALL-windows.txt, FMDrum81\LICENSE, FMDrum81\NOTICE.md dist\FMDrum81\
+          Copy-Item -Recurse FMDrum81\licenses dist\FMDrum81\
+          Compress-Archive -Path dist\FMDrum81 -DestinationPath dist\FMDrum81-windows.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FMDrum81-windows
+          path: dist/FMDrum81-windows.zip
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/fmdrum81-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/FMDrum81-windows.zip

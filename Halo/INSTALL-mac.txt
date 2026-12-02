@@ -19,4 +19,4 @@ Halo for macOS - installing
    (AU Instruments > alittlesound > Halo).
 
 Halo is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
-https://github.com/alittlesound/macplugins
+https://github.com/alittlesound/audioplugins

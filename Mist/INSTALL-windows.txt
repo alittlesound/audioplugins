@@ -1,0 +1,25 @@
+Mist for Windows (64-bit) - installing
+======================================
+
+1. Unzip the download. If Windows shows the files as "blocked" (right-click the zip >
+   Properties > Unblock), tick Unblock and click OK before unzipping.
+
+2. Copy the plug-ins into the standard plug-in folders:
+     Mist.vst3  ->  C:\Program Files\Common Files\VST3     (Ableton Live, Cubase, FL Studio, Reaper, Bitwig ...)
+     Mist.clap  ->  C:\Program Files\Common Files\CLAP     (Bitwig, Reaper, FL Studio ...)
+   Mist.vst3 is a folder: copy the whole folder. Create the CLAP folder if it does not exist.
+
+3. Rescan plug-ins in your DAW.
+   Mist is an audio effect that also listens to MIDI (for Pitch Follow and TRIG). As a plain effect, put it on
+   any audio track or bus. To play it from MIDI:
+     Reaper and Bitwig: notes on the same track reach Mist.
+     Ableton Live: set a MIDI track's "MIDI To" to the track Mist is on, then to Mist, and arm the
+       MIDI track or set its Monitor to In.
+     FL Studio: in Mist's plug-in wrapper settings, give it a MIDI input port, and send notes to that
+       port from a MIDI Out channel.
+
+The plug-ins are not code-signed yet. DAWs load unsigned plug-ins normally; nothing else needs
+to be changed.
+
+Mist is free software under the MIT licence (see LICENSE and NOTICE.md). Source:
+https://github.com/alittlesound/audioplugins

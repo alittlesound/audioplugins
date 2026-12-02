@@ -1,6 +1,7 @@
 // Knots engine checks for the Mac: every common host rate, block sizes, state save and load, several instances,
 // HOLD let go by All Sound Off, and the new LFO destination Decay (range, and that it really changes the sound).
 #include <math.h>
+#include <cmath>
 #include <stdio.h>
 #include <string.h>
 #include <vector>

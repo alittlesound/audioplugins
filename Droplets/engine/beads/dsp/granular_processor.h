@@ -34,6 +34,7 @@
 #include "stmlib/dsp/parameter_interpolator.h"
 #include "stmlib/dsp/sample_rate_converter.h"
 
+#include "beads/dsp/block_array.h"
 #include "beads/dsp/delay_granular_player.h"
 #include "beads/dsp/limiter.h"
 #include "beads/dsp/multitap_delay.h"
@@ -163,13 +164,13 @@ class GranularProcessor {
     } else {
       size_t d_size = size / size_t(ratio);
 
-      bool d_freeze[d_size];
-      TriggerGenerator::Output d_triggers[d_size];
-      DelayController::Output d_taps[d_size];
-      FloatFrame d_in[d_size];
-      FloatFrame d_out[d_size];
-      float downsampled[d_size];
-      float upsampled[size];
+      bool d_freeze[BEADS_BLOCK_ARRAY(d_size)];
+      TriggerGenerator::Output d_triggers[BEADS_BLOCK_ARRAY(d_size)];
+      DelayController::Output d_taps[BEADS_BLOCK_ARRAY(d_size)];
+      FloatFrame d_in[BEADS_BLOCK_ARRAY(d_size)];
+      FloatFrame d_out[BEADS_BLOCK_ARRAY(d_size)];
+      float downsampled[BEADS_BLOCK_ARRAY(d_size)];
+      float upsampled[BEADS_BLOCK_ARRAY(size)];
 
       DownsampleGate(freeze, d_freeze, size);
       

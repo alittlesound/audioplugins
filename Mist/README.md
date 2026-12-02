@@ -1,4 +1,4 @@
-# Mist 1.0.0 for macOS
+# Mist 1.0.0 for macOS and Windows
 
 Texture effect: granular, stretch, looping delay and spectral modes, freeze, four buffer qualities, and twelve LFOs
 with tempo sync and audio-rate modes. VST3, Audio Unit and CLAP; Apple Silicon and Intel, macOS 11 or later.
@@ -19,5 +19,8 @@ New on the Mac: Mist listens to MIDI.
 Install: see [INSTALL-mac.txt](INSTALL-mac.txt) (including how to send MIDI to an effect in Logic). Build it
 yourself: `./build-mac.sh` (needs the Xcode Command Line Tools, CMake and Ninja). Tests without a DAW:
 `tests/run_tests.sh`.
+
+Windows (64-bit Windows 10 or 11, VST3 and CLAP): see [INSTALL-windows.txt](INSTALL-windows.txt). It is built and
+tested by `.github/workflows/mist-windows.yml` (MSVC; the engine tests run there too).
 
 Licence: MIT ([LICENSE](LICENSE)); third-party code and credits: [NOTICE.md](NOTICE.md).

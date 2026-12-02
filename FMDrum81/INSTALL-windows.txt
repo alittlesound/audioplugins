@@ -1,0 +1,20 @@
+FMDrum81 for Windows (64-bit) - installing
+==========================================
+
+1. Unzip the download. If Windows shows the files as "blocked" (right-click the zip >
+   Properties > Unblock), tick Unblock and click OK before unzipping.
+
+2. Copy the plug-ins into the standard plug-in folders:
+     FMDrum81.vst3  ->  C:\Program Files\Common Files\VST3     (Ableton Live, Cubase, FL Studio, Reaper, Bitwig ...)
+     FMDrum81.clap  ->  C:\Program Files\Common Files\CLAP     (Bitwig, Reaper, FL Studio ...)
+   FMDrum81.vst3 is a folder: copy the whole folder. Create the CLAP folder if it does not exist.
+
+3. Rescan plug-ins in your DAW.
+
+Kits and patterns are kept in %APPDATA%\FMDrum81.
+
+The plug-ins are not code-signed yet. DAWs load unsigned plug-ins normally; nothing else needs
+to be changed.
+
+FMDrum81 is free software under the GNU GPL v3 (see LICENSE). Source:
+https://github.com/alittlesound/audioplugins

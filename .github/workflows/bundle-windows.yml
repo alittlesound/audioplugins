@@ -1,0 +1,79 @@
+# Builds and tests all six plug-ins for Windows and puts them into one download (for testers).
+# It runs each plug-in's own Windows workflow, so the bundle always holds builds of the same commit.
+# Start it with "Run workflow" on the Actions page, or by adding the label "windows-bundle" to a pull request.
+name: Bundle Windows plug-ins for testing
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [ labeled ]
+
+permissions:
+  contents: write
+
+jobs:
+  fmdrum81:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'windows-bundle'
+    uses: ./.github/workflows/fmdrum81-windows.yml
+  halo:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'windows-bundle'
+    uses: ./.github/workflows/halo-windows.yml
+  knots:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'windows-bundle'
+    uses: ./.github/workflows/knots-windows.yml
+  mist:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'windows-bundle'
+    uses: ./.github/workflows/mist-windows.yml
+  droplets:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'windows-bundle'
+    uses: ./.github/workflows/droplets-windows.yml
+  alloy:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'windows-bundle'
+    uses: ./.github/workflows/alloy-windows.yml
+
+  bundle:
+    needs: [ fmdrum81, halo, knots, mist, droplets, alloy ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-windows"
+          path: bundle
+          merge-multiple: true
+
+      - name: Add a read-me and check the contents
+        run: |
+          cat > bundle/READ-ME-FIRST.txt <<'TXT'
+          alittlesound plug-ins for Windows - test builds
+          ===============================================
+
+          FMDrum81 (drum machine), Halo (resonator), Knots (oscillator voice), Alloy (modal synth),
+          Mist (texture effect) and Droplets (granular effect). Each has a VST3 and a CLAP version.
+          For 64-bit Windows 10 or 11.
+
+          1. Unzip each zip. If Windows shows a zip as "blocked" (right-click > Properties), tick
+             Unblock and click OK first.
+          2. Copy the plug-ins into the standard plug-in folders:
+               .vst3  ->  C:\Program Files\Common Files\VST3   (Ableton Live, Cubase, FL Studio, Reaper, Bitwig ...)
+               .clap  ->  C:\Program Files\Common Files\CLAP   (Bitwig, Reaper, FL Studio ...)
+             A .vst3 is a folder: copy the whole folder. Create the CLAP folder if it does not exist.
+          3. Rescan plug-ins in your DAW.
+
+          The plug-ins are not code-signed yet; DAWs load them normally.
+          Each zip has its own INSTALL-windows.txt with details (for example how to use Mist and Droplets
+          with MIDI).
+          TXT
+          sed -i 's/^          //' bundle/READ-ME-FIRST.txt
+          sed -i 's/$/\r/' bundle/READ-ME-FIRST.txt
+          ls -la bundle
+          for p in FMDrum81 Halo Knots Mist Droplets Alloy; do
+            z="bundle/$p-windows.zip"
+            test -f "$z" || { echo "missing $z"; exit 1; }
+            echo "== $z"; unzip -l "$z" | grep -E "\.(clap|vst3/Contents/x86_64-win/.*\.vst3)$"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alittlesound-windows-plugins
+          path: bundle/
+          retention-days: 90
