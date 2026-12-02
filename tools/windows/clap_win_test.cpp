@@ -86,6 +86,12 @@ static HWND MakeHostWindow(uint32_t w, uint32_t h)
                        r.right - r.left, r.bottom - r.top, nullptr, nullptr, wc.hInstance, nullptr);
 }
 
+static void FitHost(HWND host, uint32_t w, uint32_t h)
+{
+  RECT r{ 0, 0, (LONG)w, (LONG)h }; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
+  SetWindowPos(host, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
+}
+
 static void ClickAt(HWND host, int x, int y)
 {
   POINT pt{ x, y };
@@ -199,15 +205,20 @@ int main(int argc, char** argv)
   if (!gui->create(p, CLAP_WINDOW_API_WIN32, false)) return Fail("editor create failed");
   gui->set_scale(p, 1.0);
   uint32_t w = 0, h = 0; if (!gui->get_size(p, &w, &h) || !w || !h) return Fail("editor has no size");
-  printf("editor size: %u x %u\n", w, h);
-  if (wantW && (w != (uint32_t)wantW || h != (uint32_t)wantH)) { fprintf(stderr, "expected %d x %d\n", wantW, wantH); return Fail("wrong editor size"); }
+  printf("editor size before opening: %u x %u\n", w, h);
   HWND host = MakeHostWindow(w, h);
   if (!host) return Fail("could not create the host window");
   clap_window win{}; win.api = CLAP_WINDOW_API_WIN32; win.win32 = host;
   if (!gui->set_parent(p, &win)) return Fail("set_parent failed");
   gui->show(p);
   SetForegroundWindow(host);
-  Pump(3000);
+  Pump(1000);
+  // the plug-ins apply their saved window size when the editor opens, so the size is checked now (as on the Mac)
+  gui->get_size(p, &w, &h);
+  printf("editor size: %u x %u\n", w, h);
+  FitHost(host, w, h);
+  Pump(2000);
+  if (wantW && (w != (uint32_t)wantW || h != (uint32_t)wantH)) { fprintf(stderr, "expected %d x %d\n", wantW, wantH); return Fail("wrong editor size"); }
   const size_t closedColours = Capture(host, argv[2]);
 
   int result = 0;
@@ -219,8 +230,7 @@ int main(int argc, char** argv)
     printf("after the drawer button: editor %u x %u\n", w2, h2);
     if (h2 != (uint32_t)openH) { fprintf(stderr, "expected the editor to grow to %d\n", openH); result = Fail("the LFO drawer did not open"); }
     else {
-      RECT r{ 0, 0, (LONG)w2, (LONG)h2 }; AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-      SetWindowPos(host, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
+      FitHost(host, w2, h2);
       Pump(1500);
       if (Capture(host, openPath) < 20) result = Fail("the open drawer drew nothing");
     }

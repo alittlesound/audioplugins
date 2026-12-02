@@ -34,7 +34,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     flags = ["/nologo", "/O2", "/fp:precise", "/EHsc", "/std:c++14", "/utf-8", "/w", "/MT", "/Zi",
              "/DTEST", "/D_USE_MATH_DEFINES", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
-             "/FI" + os.path.join(plugin, "engine", "msvc_compat.h"),
+             "/FI" + os.path.abspath(os.path.join(plugin, "engine", "msvc_compat.h")),
              "/I" + os.path.join(plugin, "engine"), "/I" + os.path.join(plugin, "engine", "mpc"),
              "/I" + os.path.join(plugin, "src")]
     objs = []
