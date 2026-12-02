@@ -151,15 +151,15 @@ static void TestRatchetsGatePitch()
   Pattern m = Fresh();
   m.length = 1;
   m.tracks[4].steps[0].on = 1;
-  m.tracks[4].steps[0].pitch = 2;     // Eb3 in C minor from C3 (48)
+  m.tracks[4].steps[0].pitch = 2;     // Eb3 in C minor from C3 (60)
   v = Notes(m, 0, 0.25);
-  CHECK(v.size() == 1 && v[0].note == 51 && v[0].channel == 5);
+  CHECK(v.size() == 1 && v[0].note == 63 && v[0].channel == 5);
   m.tracks[4].steps[0].pitchVarChance = 100;
   m.tracks[4].steps[0].pitchRange = 2;
   std::set<int> heard;
   for (auto& n : Notes(m, 0, 100)) heard.insert(n.note);
-  CHECK(!heard.count(51) && heard.size() >= 3);
-  for (int n : heard) CHECK(n >= 48 && n <= 55);
+  CHECK(!heard.count(63) && heard.size() >= 3);
+  for (int n : heard) CHECK(n >= 60 && n <= 67);
 }
 
 // block-by-block playback gives exactly the notes CollectNotes gives, whatever the block size
@@ -237,7 +237,7 @@ static void TestPlayerLoopAndScale()
     q.Process(s, true, pos, tempo, 512, out);
     for (auto& m : out) if ((m.status & 0xF0) == 0x90) {
       const double at = pos + m.offset * pps;
-      if (at < 3.99) { CHECK(m.data1 == 51); before++; } else if (at > 4.01) { CHECK(m.data1 == 52); after++; }
+      if (at < 3.99) { CHECK(m.data1 == 63); before++; } else if (at > 4.01) { CHECK(m.data1 == 64); after++; }
     }
     pos += 512 * pps;
   }

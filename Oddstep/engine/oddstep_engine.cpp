@@ -336,7 +336,7 @@ void InitPattern(Pattern& p)
 {
   p = Pattern();
   // A-D drums (kick, snare, closed hat, open hat in General MIDI), E-H melodic, one MIDI channel each
-  static const uint8_t notes[kTracks] = { 36, 38, 42, 46, 48, 60, 60, 72 };
+  static const uint8_t notes[kTracks] = { 36, 38, 42, 46, 60, 48, 72, 60 };
   for (int t = 0; t < kTracks; t++) {
     Track& tr = p.tracks[t];
     tr = Track();

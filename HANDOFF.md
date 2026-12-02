@@ -148,3 +148,17 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - 16 LFOs in two rows of eight compact cards (186 x 296). The chip bar shrinks its text when the chips would not fit.
 - Heights 864 closed, 1488 open (1200 x 648 / 1116 at 100%).
 - Owner's plan: release Mist, Droplets and Alloy together (tags mist-v1.0.0, droplets-v1.0.0, alloy-v1.0.0 on main).
+
+## Oddstep (seventh plug-in, 1.0.0 in progress)
+
+- A **MIDI effect** (`PLUG_TYPE 2`, `PLUG_CHANNEL_IO "0-0"`, AU type `aumi`, `auval -v aumi OdSp Alts`). Logic: MIDI FX
+  slot; several instruments via Track inspector > Internal MIDI In + MIDI In Channel. Live: VST3 on a MIDI track, other
+  tracks take MIDI From it (still to be checked in Live by the owner).
+- Original design (approved mockups on the canvas "Probability Sequencer – UI Mockup"); silver and red; name drawn as
+  "Odd" black + "step" red. No third-party code beyond iPlug2.
+- The engine (`engine/oddstep_engine.*`) has no iPlug2 code. `CollectNotes` is a pure function of the pattern, the
+  seed and the song position: playback, loops and Drag MIDI all use it. Unlocked seed: rolls depend on the absolute
+  step count (new rolls every pass, but a bounce repeats); locked: on the count within the track's cycle.
+- Pattern edits: the editor changes its own copy, publishes it under a mutex; the audio thread `try_lock`s and copies.
+  Length, swing, seed lock and the eight mutes are host parameters and win over the pattern's copies.
+- Titillium Web has no "▾": menu buttons draw their own triangle.
