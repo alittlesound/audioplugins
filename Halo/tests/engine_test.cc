@@ -1,6 +1,7 @@
 // Halo engine checks for the Mac's float output: every common host rate, state save and load, several
 // instances at once, silence before the first note, recovery after All Sound Off.
 #include <math.h>
+#include <cmath>
 #include <stdio.h>
 #include <string.h>
 #include <vector>

@@ -94,10 +94,11 @@ static void FitHost(HWND host, uint32_t w, uint32_t h)
 
 static void ClickAt(HWND host, int x, int y)
 {
+  // straight to the plug-in's own window (the host's child at 0, 0): the point may lie below the edge of a small
+  // screen (the CI runner's is 1024 x 768), where the host window is cut off
   POINT pt{ x, y };
-  HWND target = ChildWindowFromPointEx(host, pt, CWP_SKIPINVISIBLE);   // the plug-in's own window
+  HWND target = GetWindow(host, GW_CHILD);
   if (!target) target = host;
-  if (target != host) MapWindowPoints(host, target, &pt, 1);
   const LPARAM at = MAKELPARAM(pt.x, pt.y);
   SendMessageW(target, WM_MOUSEMOVE, 0, at);
   SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);

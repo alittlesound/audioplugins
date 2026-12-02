@@ -1,6 +1,7 @@
 // Alloy engine checks for the Mac: every common host rate, block sizes, state save and load, several instances,
 // HOLD let go by All Sound Off, every model sounding, and no voice recoveries.
 #include <math.h>
+#include <cmath>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
