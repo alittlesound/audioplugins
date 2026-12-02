@@ -174,3 +174,34 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - **Signing on Windows** is optional (DAWs load unsigned plug-ins). If wanted later: Azure Artifact Signing
   (formerly Trusted Signing), signed in CI with secrets, mainly worth it for an .exe installer.
 
+### Plan for the other five (Halo, Knots, Mist, Droplets, Alloy), noted 1 December 2026
+
+The owner wants Windows builds of all six before one tester tries them together. What a first look found:
+- **Engines are C++ classes** (Emilie Gillet's code + the `engine/mpc` interface); each instance has its own object,
+  so none of FMDrum81's engine-copy machinery is needed. Build them with MSVC `cl` (the runner's standalone clang is
+  too old for VS 2026's C++ library).
+- **`engine/mpc/engine.h` declares `mpc_engine_changed` and `mpc_engine_sample_draw` with `__attribute__((weak))`.**
+  MSVC has no weak symbols: use a plain declaration under `_MSC_VER`, and make sure every engine that the plug-in
+  calls these on defines them (or the plug-in checks another way).
+- **CMake:** `target_compile_options(<x>engine PRIVATE -O2 -w)` is GCC syntax; on MSVC use `/O2 /w` (generator
+  expression). Engines build with `TEST` defined, which should keep stmlib's ARM `__asm` and `IN_RAM` sections out;
+  check it.
+- **`resources/main.rc` is still the iPlug2 template** (it embeds `ROBOTO_FN`, which these plug-ins don't define).
+  It must embed the three Titillium fonts (`FONT_REGULAR_FN`, `FONT_SEMIBOLD_FN`, `FONT_BOLD_FN` from config.h)
+  instead, plus the real version and copyright, as FMDrum81's does.
+- **Formats:** `FORMATS APP VST3 CLAP AU` must become VST3 + CLAP on Windows (see FMDrum81/CMakeLists.txt), and
+  add `/utf-8`, `_USE_MATH_DEFINES`, `NOMINMAX` the same way.
+- **Data folders:** check each plug-in's settings/preset paths for Mac-only folders.
+- **Tests:** generalise `tests/clap_win_test.cpp` (now in FMDrum81) to a shared tool: instruments get MIDI notes,
+  **Mist and Droplets are effects and need audio fed in**. One `<plugin>-windows.yml` per plug-in, copied from
+  `fmdrum81-windows.yml`, and an `INSTALL-windows.txt` per plug-in.
+- **For the tester:** a workflow that bundles all six Windows zips into one download, like `bundle-mac.yml` on the
+  `mac-signing` branch (Claude's workspace cannot download GitHub artifacts, so bundling must happen in a workflow).
+
+### Working notes from this round
+- GitHub artifacts and the blob storage they live on are not reachable from Claude's workspace; job logs are. To see
+  a screenshot, a temporary step printed it as base64 into the log.
+- Mac jobs sometimes fail with "The job was not acquired by Runner" (no Mac machine free). That is not a code
+  failure: re-run. A push to a branch with an open PR starts every Mac workflow twice (push + pull_request) and a PR
+  update starts all six; cancel the runs that aren't needed.
+
