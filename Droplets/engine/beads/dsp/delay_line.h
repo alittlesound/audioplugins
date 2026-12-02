@@ -83,6 +83,59 @@ struct Item<RESOLUTION_16_BIT, 2> {
   int16_t r;
 };
 
+#if defined(_MSC_VER)
+// Windows (MSVC) port: MSVC will not pack two 12-bit int16_t bit-fields into 3 bytes (it uses 4), which would
+// change the delay buffer's length in samples. These keep the same values in 3 bytes, packed by hand.
+struct Packed12x2 {
+  inline void Set(int16_t a, int16_t b) {
+    const uint16_t ua = static_cast<uint16_t>(a) & 0xfff, ub = static_cast<uint16_t>(b) & 0xfff;
+    bytes[0] = static_cast<uint8_t>(ua);
+    bytes[1] = static_cast<uint8_t>((ua >> 8) | (ub << 4));
+    bytes[2] = static_cast<uint8_t>(ub >> 4);
+  }
+  inline int16_t first() const { return Signed12(bytes[0] | ((bytes[1] & 0x0f) << 8)); }
+  inline int16_t second() const { return Signed12((bytes[1] >> 4) | (bytes[2] << 4)); }
+  static inline int16_t Signed12(int v) { return static_cast<int16_t>((v ^ 0x800) - 0x800); }
+  uint8_t bytes[3];
+};
+
+template<>
+struct Item<RESOLUTION_12_BIT, 2> {
+  void Store(int i, FloatFrame s) {
+    v.Set(stmlib::Clip16(static_cast<int32_t>(s.l * 32768.0f)) >> 4,
+          stmlib::Clip16(static_cast<int32_t>(s.r * 32768.0f)) >> 4);
+  }
+  inline FloatFrame value(int i) const {
+    FloatFrame result;
+    result.l = static_cast<float>(v.first()) / 2048.0f;
+    result.r = static_cast<float>(v.second()) / 2048.0f;
+    return result;
+  }
+  enum { bundle_size = 1 };
+  Packed12x2 v;
+};
+
+template<>
+struct Item<RESOLUTION_12_BIT, 1> {
+  void Store(int i, FloatFrame s) {
+    int16_t lr = \
+        stmlib::Clip16(static_cast<int32_t>((s.l + s.r) * 16384.0f)) >> 4;
+    if (i) {
+      v.Set(v.first(), lr);    // odd
+    } else {
+      v.Set(lr, v.second());   // even
+    }
+  }
+  inline FloatFrame value(int i) const {
+    FloatFrame result;
+    result.l = result.r = static_cast<float>(i ? v.second() : v.first()) / 2048.0f;
+    return result;
+  }
+  enum { bundle_size = 2 };
+  Packed12x2 v;
+};
+static_assert(sizeof(Item<RESOLUTION_12_BIT, 2>) == 3 && sizeof(Item<RESOLUTION_12_BIT, 1>) == 3, "3-byte items");
+#else
 template<>
 struct Item<RESOLUTION_12_BIT, 2> {
   void Store(int i, FloatFrame s) {
@@ -120,6 +173,7 @@ struct Item<RESOLUTION_12_BIT, 1> {
   int16_t odd : 12;
   int16_t even : 12;
 } __attribute__((packed));
+#endif  // _MSC_VER
 
 template<>
 struct Item<RESOLUTION_8_BIT, 1> {

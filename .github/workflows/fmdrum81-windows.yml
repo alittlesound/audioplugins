@@ -3,11 +3,12 @@ name: FMDrum81 Windows
 
 on:
   push:
-    paths: [ "FMDrum81/**", ".github/workflows/fmdrum81-windows.yml" ]
+    paths: [ "FMDrum81/**", "tools/windows/**", ".github/workflows/fmdrum81-windows.yml" ]
     tags: [ "fmdrum81-v*" ]
   pull_request:
-    paths: [ "FMDrum81/**", ".github/workflows/fmdrum81-windows.yml" ]
+    paths: [ "FMDrum81/**", "tools/windows/**", ".github/workflows/fmdrum81-windows.yml" ]
   workflow_dispatch:
+  workflow_call:
 
 env:
   IPLUG2_COMMIT: bae0ef8dae862d181e19abfbe38fcab24e36db8e
@@ -57,7 +58,7 @@ jobs:
           $E = "build\fmd_engines"
           $flags = @('/nologo','/EHsc','/std:c++17','/utf-8','/O2','/MT','/Zi','/D_USE_MATH_DEFINES','/DNOMINMAX','/D_CRT_SECURE_NO_WARNINGS','-IFMDrum81\engine\port\include','-IFMDrum81\src')
           $failed = @()
-          foreach ($t in 'state_test','multi_instance_test','host_sim_test','loop_test','pattern_switch_test') {
+          foreach ($t in 'state_test','multi_instance_test','host_sim_test','loop_test','pattern_switch_test','multiout_test','step_lock_test') {
             Write-Host "== $t"
             $src = @("FMDrum81\tests\$t.cpp")
             if ($t -notin 'state_test','multi_instance_test') { $src += 'FMDrum81\src\EngineHost.cpp' }
@@ -83,7 +84,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path testhost | Out-Null
           Copy-Item mesa\x64\*.dll testhost\
-          cl /nologo /EHsc /std:c++17 /O2 /MT /D_CRT_SECURE_NO_WARNINGS -IiPlug2\Dependencies\IPlug\CLAP_SDK\include FMDrum81\tests\clap_win_test.cpp user32.lib gdi32.lib "/Fe:testhost\clap_win_test.exe" /Fotesthost\
+          cl /nologo /EHsc /std:c++17 /O2 /MT /D_CRT_SECURE_NO_WARNINGS -IiPlug2\Dependencies\IPlug\CLAP_SDK\include tools\windows\clap_win_test.cpp user32.lib gdi32.lib "/Fe:testhost\clap_win_test.exe" /Fotesthost\
           if ($LASTEXITCODE) { exit 1 }
           $env:GALLIUM_DRIVER = "llvmpipe"
           & testhost\clap_win_test.exe "$PWD\build\out\FMDrum81.clap" "$PWD\editor-windows.bmp"
@@ -113,6 +114,7 @@ jobs:
           Copy-Item -Recurse build\out\FMDrum81.vst3 dist\FMDrum81\
           Copy-Item build\out\FMDrum81.clap dist\FMDrum81\
           Copy-Item FMDrum81\INSTALL-windows.txt, FMDrum81\LICENSE, FMDrum81\NOTICE.md dist\FMDrum81\
+          Copy-Item -Recurse FMDrum81\licenses dist\FMDrum81\
           Compress-Archive -Path dist\FMDrum81 -DestinationPath dist\FMDrum81-windows.zip -Force
 
       - uses: actions/upload-artifact@v4

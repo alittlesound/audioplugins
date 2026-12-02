@@ -151,7 +151,9 @@ END
 3 TEXTINCLUDE
 BEGIN
     "#include ""..\\config.h""\r\n"
-    "ROBOTO_FN TTF ROBOTO_FN\0"
+    "FONT_REGULAR_FN TTF FONT_REGULAR_FN\r\n"
+    "FONT_SEMIBOLD_FN TTF FONT_SEMIBOLD_FN\r\n"
+    "FONT_BOLD_FN TTF FONT_BOLD_FN\0"
 END
 
 #endif    // APSTUDIO_INVOKED
@@ -189,8 +191,8 @@ END
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,0,1,0
-PRODUCTVERSION 0,0,1,0
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -198,20 +200,20 @@ PRODUCTVERSION 0,0,1,0
  FILEFLAGS 0x0L
 #endif
  FILEOS 0x40004L
- FILETYPE 0x1L
+ FILETYPE 0x2L
  FILESUBTYPE 0x0L
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
         BLOCK "040004e4"
         BEGIN
-            VALUE "FileVersion", "0.0.1"
-            VALUE "ProductVersion", "0.0.1"
+            VALUE "FileVersion", "1.0.0"
+            VALUE "ProductVersion", "1.0.0"
             VALUE "FileDescription", "Alloy"
             VALUE "InternalName", "Alloy"
             VALUE "ProductName", "Alloy"
             VALUE "CompanyName", "alittlesound"
-            VALUE "LegalCopyright", "Copyright 2020 Acme Inc"
+            VALUE "LegalCopyright", "Copyright 2026 alittlesound. MIT licence. Oscillator DSP by Emilie Gillet (MIT)."
             VALUE "LegalTrademarks", "VST is a trademark of Steinberg Media Technologies GmbH, Audio Unit is a trademark of Apple, Inc."
         END
     END
@@ -232,7 +234,9 @@ END
 // Generated from the TEXTINCLUDE 3 resource.
 //
 #include "..\config.h"
-ROBOTO_FN TTF ROBOTO_FN
+FONT_REGULAR_FN TTF FONT_REGULAR_FN
+FONT_SEMIBOLD_FN TTF FONT_SEMIBOLD_FN
+FONT_BOLD_FN TTF FONT_BOLD_FN
 /////////////////////////////////////////////////////////////////////////////
 #endif    // not APSTUDIO_INVOKED
 

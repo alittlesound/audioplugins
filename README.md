@@ -1,6 +1,6 @@
 # audioplugins
 
-Audio plug-ins by alittlesound for Mac (VST3, Audio Unit, CLAP) and Windows (VST3, CLAP; FMDrum81 so far).
+Audio plug-ins by alittlesound for Mac (VST3, Audio Unit, CLAP) and Windows (VST3, CLAP).
 
 | Plug-in | What it is | Download |
 |---|---|---|
@@ -12,5 +12,7 @@ Audio plug-ins by alittlesound for Mac (VST3, Audio Unit, CLAP) and Windows (VST
 | [Alloy](Alloy/) | Modal synthesis voice: bow, blow and strike exciters, four resonator models, sixteen LFOs (MIT) | [Releases](https://github.com/alittlesound/audioplugins/releases) |
 
 Plug-ins are not notarized by Apple: after installing, clear the quarantine flag once, as each plug-in's INSTALL-mac.txt explains.
+
+Windows: each plug-in's INSTALL-windows.txt. The plug-ins are not code-signed on Windows yet; DAWs load them normally.
 
 Working notes for the next plug-ins: [HANDOFF.md](HANDOFF.md).

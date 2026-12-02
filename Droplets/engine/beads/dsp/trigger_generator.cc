@@ -27,6 +27,7 @@
 // Generate the random or periodic pulse train used to trigger grains.
 
 #include "beads/dsp/trigger_generator.h"
+#include "beads/dsp/block_array.h"
 
 #include <algorithm>
 
@@ -250,7 +251,7 @@ void TriggerGenerator::Render(
     CONSTRAIN(density, 0.0f, 1.0f);
 
     const float fm = SemitonesToRatio(exponential_fm * 60.0f);
-    stmlib::GateFlags merged_gate_flags[size];
+    stmlib::GateFlags merged_gate_flags[BEADS_BLOCK_ARRAY(size)];
     
     // Merge seed button and external gate input to get a single gate stream.
     for (size_t i = 0; i < size; ++i) {

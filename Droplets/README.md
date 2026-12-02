@@ -1,4 +1,4 @@
-# Droplets 1.0.0 for macOS
+# Droplets 1.0.0 for macOS and Windows
 
 Granular processor and multi-tap delay: grains or delay taps from a live buffer, Seed and Freeze, four recording
 qualities from clean digital to worn cassette, and twelve LFOs with tempo sync and audio-rate modes. VST3, Audio Unit
@@ -23,5 +23,8 @@ Worn Cassette's tape wobble is a wandering delay of up to 5 ms; the plug-in repo
 Install: see [INSTALL-mac.txt](INSTALL-mac.txt) (including how to send MIDI to an effect in Logic and Ableton Live).
 Build it yourself: `./build-mac.sh` (needs the Xcode Command Line Tools, CMake and Ninja). Tests without a DAW:
 `tests/run_tests.sh`.
+
+Windows (64-bit Windows 10 or 11, VST3 and CLAP): see [INSTALL-windows.txt](INSTALL-windows.txt). It is built and
+tested by `.github/workflows/droplets-windows.yml` (MSVC; the engine tests run there too).
 
 Licence: MIT ([LICENSE](LICENSE)); third-party code and credits: [NOTICE.md](NOTICE.md).

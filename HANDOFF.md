@@ -167,36 +167,41 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   (`<windows.h>` clashes with the FatFs type names): UTF-8 paths through the wide-character
   API, `FindFirstFileW` for folder listings, a small wildcard matcher instead of `fnmatch`. Data folder:
   `%APPDATA%\FMDrum81`.
-- `tests/clap_win_test.cpp` is the Windows counterpart of `au_gui_test.mm`: loads the CLAP, plays notes and fails on
-  silence, opens the editor, saves `editor-windows.bmp` and fails if it is blank. The runner's screen is 1024x768, so the
+- `tools/windows/clap_win_test.cpp` (shared by all six; it was FMDrum81's `tests/clap_win_test.cpp`) is the Windows
+  counterpart of `au_gui_test.mm`: loads the CLAP, plays notes (and feeds a test signal into an effect's input) and
+  fails on silence, opens the editor, saves a screenshot and fails if it is blank. Optional `--size W H` checks the
+  editor size; `--drawer X Y OPEN_H open.bmp` clicks the LFOs button and checks the editor grows. The runner's screen is 1024x768, so the
   screenshot shows the top-left part of the panel. The runner has no GPU, so the
   workflow puts Mesa's software OpenGL (`pal1000/mesa-dist-win`) next to the test host.
 - **Signing on Windows** is optional (DAWs load unsigned plug-ins). If wanted later: Azure Artifact Signing
   (formerly Trusted Signing), signed in CI with secrets, mainly worth it for an .exe installer.
 
-### Plan for the other five (Halo, Knots, Mist, Droplets, Alloy), noted 1 December 2026
+### The other five on Windows (December 2026)
 
-The owner wants Windows builds of all six before one tester tries them together. What a first look found:
-- **Engines are C++ classes** (Emilie Gillet's code + the `engine/mpc` interface); each instance has its own object,
-  so none of FMDrum81's engine-copy machinery is needed. Build them with MSVC `cl` (the runner's standalone clang is
-  too old for VS 2026's C++ library).
-- **`engine/mpc/engine.h` declares `mpc_engine_changed` and `mpc_engine_sample_draw` with `__attribute__((weak))`.**
-  MSVC has no weak symbols: use a plain declaration under `_MSC_VER`, and make sure every engine that the plug-in
-  calls these on defines them (or the plug-in checks another way).
-- **CMake:** `target_compile_options(<x>engine PRIVATE -O2 -w)` is GCC syntax; on MSVC use `/O2 /w` (generator
-  expression). Engines build with `TEST` defined, which should keep stmlib's ARM `__asm` and `IN_RAM` sections out;
-  check it.
-- **`resources/main.rc` is still the iPlug2 template** (it embeds `ROBOTO_FN`, which these plug-ins don't define).
-  It must embed the three Titillium fonts (`FONT_REGULAR_FN`, `FONT_SEMIBOLD_FN`, `FONT_BOLD_FN` from config.h)
-  instead, plus the real version and copyright, as FMDrum81's does.
-- **Formats:** `FORMATS APP VST3 CLAP AU` must become VST3 + CLAP on Windows (see FMDrum81/CMakeLists.txt), and
-  add `/utf-8`, `_USE_MATH_DEFINES`, `NOMINMAX` the same way.
-- **Data folders:** check each plug-in's settings/preset paths for Mac-only folders.
-- **Tests:** generalise `tests/clap_win_test.cpp` (now in FMDrum81) to a shared tool: instruments get MIDI notes,
-  **Mist and Droplets are effects and need audio fed in**. One `<plugin>-windows.yml` per plug-in, copied from
-  `fmdrum81-windows.yml`, and an `INSTALL-windows.txt` per plug-in.
-- **For the tester:** a workflow that bundles all six Windows zips into one download, like `bundle-mac.yml` on the
-  `mac-signing` branch (Claude's workspace cannot download GitHub artifacts, so bundling must happen in a workflow).
+All five build with MSVC `cl` (engines included), as planned. What it took:
+- **`engine/msvc_compat.h`** (each plug-in), force-included (`/FI`) into the engine and its tests: defines
+  `__attribute__(x)` away for MSVC (stmlib's `always_inline` hints, `weak` in `mpc/engine.h`, the hardware's
+  section placement). Nothing calls the weak functions through a null check, so plain declarations are fine.
+- **Engine flags:** `/O2 /fp:precise /w` (`/fp:precise` never fuses multiply-adds, which `-ffp-contract=off` asked
+  for on the Mac; MSVC does no type-based alias analysis).
+- **Empty lookup tables** (`resources.cc` in Halo, Droplets, Alloy) get one `NULL` entry under `_MSC_VER`: MSVC
+  rejects zero-size arrays. The tables are unused.
+- **Droplets (beads):** variable-length scratch arrays get a fixed size of 32 under MSVC (`beads/dsp/block_array.h`;
+  the engine's blocks are at most 12 samples). The 12-bit delay-line items were `int16_t x : 12` bit-fields packed
+  into 3 bytes with GCC's `packed`; MSVC would make them 4 bytes and so shorten the delay buffer. Under `_MSC_VER`
+  they are packed by hand into 3 bytes (`Packed12x2` in `delay_line.h`): checked equal to GCC's for all 16.7 million
+  value pairs, and the whole engine built with these Windows branches (on Linux, `-D_MSC_VER`) gives output identical
+  to the normal build over all 16 comparison sessions.
+- **Pre-check without Windows:** `g++ -std=c++14 -pedantic-errors -fsyntax-only -D_MSC_VER=1940 -include
+  engine/msvc_compat.h ...` on every engine and test file finds what MSVC will reject (VLAs, zero-size arrays). The
+  dev container can also install `g++-mingw-w64-x86-64-posix` to compile-check the test host.
+- **`resources/main.rc`** embeds the three Titillium fonts with the real version and copyright.
+- **Engine tests on Windows:** `tools/windows/run_engine_tests.py <Plugin>` builds `compare_mpc` and `engine_test` with
+  the plug-in's MSVC flags (sources read from its CMakeLists.txt) and runs them.
+- **Workflows:** `<plugin>-windows.yml` per plug-in (also callable). **`bundle-windows.yml`** runs all six and uploads
+  one artifact, `alittlesound-windows-plugins` (six zips and READ-ME-FIRST.txt). Start it with Run workflow on the
+  Actions page (once it is on main), or by adding the label `windows-bundle` to a pull request.
+- No plug-in except FMDrum81 reads or writes files, so there are no data folders to move.
 
 ### Working notes from this round
 - GitHub artifacts and the blob storage they live on are not reachable from Claude's workspace; job logs are. To see

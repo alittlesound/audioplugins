@@ -1,4 +1,4 @@
-# Halo 1.0.2 for macOS
+# Halo 1.0.2 for macOS and Windows
 
 Resonator instrument: six resonator models (Modal, Sympathetic Strings, Inharmonic String, FM Voice, Quantized
 Chords, String + Reverb) played from MIDI notes, one, two or four voices, and eight LFOs with tempo sync and
@@ -12,5 +12,8 @@ effect until you turn the attenuverter.
 
 Install: see [INSTALL-mac.txt](INSTALL-mac.txt). Build it yourself: `./build-mac.sh` (needs the Xcode Command
 Line Tools, CMake and Ninja). Tests without a DAW: `tests/run_tests.sh`.
+
+Windows (64-bit Windows 10 or 11, VST3 and CLAP): see [INSTALL-windows.txt](INSTALL-windows.txt). It is built and
+tested by `.github/workflows/halo-windows.yml` (MSVC; the engine tests run there too).
 
 Licence: MIT ([LICENSE](LICENSE)); third-party code and credits: [NOTICE.md](NOTICE.md).
