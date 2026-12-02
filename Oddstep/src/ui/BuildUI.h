@@ -2,5 +2,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "IGraphics.h"
-class Oddstep;
-namespace oddplug { namespace ui { void BuildUI(iplug::igraphics::IGraphics* g, Oddstep& p); } }
+#include "config.h"
+class PLUG_CLASS_NAME;
+namespace oddplug { namespace ui { void BuildUI(iplug::igraphics::IGraphics* g, PLUG_CLASS_NAME& p); } }

@@ -11,6 +11,7 @@ Mac audio plug-ins (VST3, Audio Unit, CLAP) by alittlesound.
 | [Droplets](Droplets/) | Granular processor and multi-tap delay: Seed, Freeze, four recording qualities, twelve LFOs, MIDI for Pitch Follow and SEED (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 | [Alloy](Alloy/) | Modal synthesis voice: bow, blow and strike exciters, four resonator models, sixteen LFOs (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 | [Oddstep](Oddstep/) | Probability step sequencer (MIDI FX): 8 tracks × 64 steps on their own MIDI channels; note, pitch, gate and ratchet chance, nudge, swing, scales, drag to MIDI (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
+| [Oddstep One](OddstepOne/) | Oddstep with one track: 64 steps on screen at once, same chance, ratchet, gate and pitch features (MIT) | [Releases](https://github.com/alittlesound/macplugins/releases) |
 
 Plug-ins are not notarized by Apple: after installing, clear the quarantine flag once, as each plug-in's INSTALL-mac.txt explains.
 

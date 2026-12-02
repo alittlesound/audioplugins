@@ -13,6 +13,12 @@
 
 const int kNumPresets = 1;
 
+// Oddstep One (OddstepOne/) is this same code built with ODD_SINGLE=1: one track, its 64 steps in four rows.
+#ifndef ODD_SINGLE
+#define ODD_SINGLE 0
+#endif
+constexpr int kUiTracks = ODD_SINGLE ? 1 : odd::kTracks;   // tracks shown and saved as host parameters
+
 // Settings the host can automate. The steps and track settings are saved in the state chunk.
 enum EParams
 {
@@ -20,15 +26,15 @@ enum EParams
   kParamSwing,
   kParamSeedLock,
   kParamMuteFirst,
-  kNumParams = kParamMuteFirst + odd::kTracks
+  kNumParams = kParamMuteFirst + kUiTracks
 };
 
 using namespace iplug;
 
-class Oddstep final : public iplug::Plugin
+class PLUG_CLASS_NAME final : public iplug::Plugin
 {
 public:
-  Oddstep(const InstanceInfo& info);
+  PLUG_CLASS_NAME(const InstanceInfo& info);
 
 #if IPLUG_DSP
   void ProcessBlock(sample** inputs, sample** outputs, int nFrames) override;
@@ -56,6 +62,7 @@ public:
               kLaneGateRange, kLaneRatchet, kLaneRatchetChance, kLaneRatchetVar, kNumLanes };
   void RandomizeLane(int track, int lane);       // track < 0: every track
   void RandomizeTrack(int track);
+  void RandomizeAllTracks();
   void RandomizeStep(int track, int step);
   void ClearTrack(int track);
   void NewRoll();                                // a new seed
@@ -123,3 +130,5 @@ private:
   std::atomic<int> mLearnTrack { -1 };
   std::atomic<int> mLearnedNote { -1 };
 };
+
+using Oddstep = PLUG_CLASS_NAME;

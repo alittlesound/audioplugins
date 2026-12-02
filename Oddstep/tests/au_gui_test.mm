@@ -10,6 +10,13 @@
 #include <cstdio>
 #include <initializer_list>
 
+// Built for Oddstep by default; Oddstep One's workflow passes its own subtype, click point and note.
+#ifndef ODD_SUBTYPE
+#define ODD_SUBTYPE 'OdSp'
+#define ODD_CLICK_Y 180      // track A, step 1 (layout pixels)
+#define ODD_NOTE 36          // track A's default note (C1)
+#endif
+
 static void pump(double sec) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:sec]]; }
 
 static bool Capture(NSWindow* w, NSView* v, const char* path, long* red, long* light) {
@@ -76,7 +83,7 @@ static OSStatus MidiOut(void*, const AudioTimeStamp*, UInt32, const MIDIPacketLi
   for (UInt32 i = 0; i < list->numPackets; i++) {
     for (UInt16 k = 0; k + 2 < p->length; k += 3) {
       const Byte s = p->data[k] & 0xF0;
-      if (s == 0x90 && p->data[k + 2] > 0) { gNoteOns++; if (p->data[k + 1] != 36 || (p->data[k] & 15) != 0) gWrongNote++; }
+      if (s == 0x90 && p->data[k + 2] > 0) { gNoteOns++; if (p->data[k + 1] != ODD_NOTE || (p->data[k] & 15) != 0) gWrongNote++; }
       else if (s == 0x80 || (s == 0x90 && p->data[k + 2] == 0)) gNoteOffs++;
     }
     p = MIDIPacketNext(p);
@@ -102,9 +109,9 @@ int main(int argc, char** argv)
   @autoreleasepool {
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-    AudioComponentDescription d = { kAudioUnitType_MIDIProcessor, 'OdSp', 'Alts', 0, 0 };
+    AudioComponentDescription d = { kAudioUnitType_MIDIProcessor, ODD_SUBTYPE, 'Alts', 0, 0 };
     AudioComponent c = AudioComponentFindNext(nullptr, &d);
-    if (!c) { printf("FAIL: Oddstep AU (aumi) not found\n"); return 1; }
+    if (!c) { printf("FAIL: the AU (aumi) was not found\n"); return 1; }
     AudioUnit au = nullptr;
     OSStatus e = AudioComponentInstanceNew(c, &au);
     printf("instance: %d\n", (int)e); if (e) return 1;
@@ -146,7 +153,7 @@ int main(int argc, char** argv)
     printf("before: red %ld, light %ld\n", red0, light);
     if (light < 1000) { printf("FAIL: the editor drew (almost) nothing\n"); return 1; }
 
-    Click(w, v, 332, 180);     // track A, step 1
+    Click(w, v, 332, ODD_CLICK_Y);     // step 1
     pump(1.0);
     Capture(w, v, argc > 2 ? argv[2] : nullptr, &red1, &light);
     printf("after the click: red %ld\n", red1);

@@ -162,3 +162,8 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - Pattern edits: the editor changes its own copy, publishes it under a mutex; the audio thread `try_lock`s and copies.
   Length, swing, seed lock and the eight mutes are host parameters and win over the pattern's copies.
 - Titillium Web has no "▾": menu buttons draw their own triangle.
+- **Oddstep One** (`OddstepOne/`) is the same code with `#define ODD_SINGLE 1` in its config.h: one track (engine
+  track 0; the other seven stay muted), 4 rows of 16 steps on screen, a track bar, row copy buttons, one Mute
+  parameter. Its CMakeLists builds `../Oddstep/src` and `../Oddstep/engine`. IDs: `OdS1`, class `OddstepOne`.
+  The AU test is shared (`-DODD_SUBTYPE`, `-DODD_CLICK_Y`, `-DODD_NOTE`).
+- CI starts only for the owner's actions on the pull request (close/reopen it), not for pushes from a session.

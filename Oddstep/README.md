@@ -32,7 +32,8 @@ paste it to another, or fill every page from this one, for one track or all.
 
 ## Dice
 
-Every lane has a dice button (Alt-click: that lane on every track); Randomize track; Randomize step.
+Every lane has a dice button (Alt-click: that lane on every track); Randomize track and Randomize all
+tracks (in a track's settings); Randomize step.
 "Dice amount" sets how far values move (10% nudges, 100% rerolls). Undo, Freeze and Revert are there
 when a roll goes too far. **Seed**: off, the chances roll again every time round; on, every pass plays
 the same rolls (and Drag MIDI exports exactly those). The dice button next to it rolls a new seed.
@@ -48,5 +49,7 @@ name for just that track.
   to add or remove several. Right-click or Alt-click selects without changing.
 - Click a track name for its settings; drag a track name into the DAW for its MIDI.
 - Lanes: click or drag the bars; Alt-drag sets every step of the track.
+
+A single-track version is in [OddstepOne](../OddstepOne/) (same code, `ODD_SINGLE`).
 
 Building, testing and installing: [INSTALL-mac.txt](INSTALL-mac.txt), `build-mac.sh`, `tests/run_tests.sh`.

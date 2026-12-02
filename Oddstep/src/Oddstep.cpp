@@ -17,20 +17,28 @@ constexpr int kStateVersion = 1;
 constexpr int kMaxUndo = 64;
 }
 
-Oddstep::Oddstep(const InstanceInfo& info)
+PLUG_CLASS_NAME::PLUG_CLASS_NAME(const InstanceInfo& info)
 : iplug::Plugin(info, MakeConfig(kNumParams, kNumPresets))
 , mRng(std::random_device{}())
 {
   GetParam(kParamLength)->InitInt("Pattern Length", 16, 1, odd::kSteps, "steps");
   GetParam(kParamSwing)->InitInt("Swing", 50, 50, 75, "%");
   GetParam(kParamSeedLock)->InitBool("Seed Lock", false, "", 0, "", "Off", "On");
-  for (int t = 0; t < odd::kTracks; t++) {
-    char name[24]; std::snprintf(name, sizeof name, "Mute %c", 'A' + t);
+  for (int t = 0; t < kUiTracks; t++) {
+    char name[24];
+    if (ODD_SINGLE) std::snprintf(name, sizeof name, "Mute");
+    else std::snprintf(name, sizeof name, "Mute %c", 'A' + t);
     GetParam(kParamMuteFirst + t)->InitBool(name, false, "", 0, "", "Off", "On");
   }
   for (auto& p : mPlayhead) p.store(-1);
 
   odd::InitPattern(mPattern);
+#if ODD_SINGLE
+  // one melodic track on channel 1, from C3; the engine's other tracks stay silent
+  mPattern.tracks[0].drum = 0;
+  mPattern.tracks[0].baseNote = 60;
+  mTrack = 0;
+#endif
   mPattern.seed = (uint32_t)mRng() | 1u;
   mShared = mPattern;
   mAudio = mPattern;
@@ -75,7 +83,7 @@ void Oddstep::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   mAudio.length = (uint8_t)std::clamp(GetParam(kParamLength)->Int(), 1, odd::kSteps);
   mAudio.swing = (uint8_t)std::clamp(GetParam(kParamSwing)->Int(), 50, 75);
   mAudio.seedLocked = GetParam(kParamSeedLock)->Bool() ? 1 : 0;
-  for (int t = 0; t < odd::kTracks; t++) mAudio.tracks[t].mute = GetParam(kParamMuteFirst + t)->Bool() ? 1 : 0;
+  for (int t = 0; t < odd::kTracks; t++) mAudio.tracks[t].mute = t < kUiTracks ? (GetParam(kParamMuteFirst + t)->Bool() ? 1 : 0) : 1;
 
   const bool playing = GetTransportIsRunning();
   const double tempo = GetTempo() > 0 ? GetTempo() : 120.0;
@@ -114,7 +122,7 @@ void Oddstep::SyncParamsFromPattern()
   setIfDiff(kParamLength, mPattern.length);
   setIfDiff(kParamSwing, mPattern.swing);
   setIfDiff(kParamSeedLock, mPattern.seedLocked);
-  for (int t = 0; t < odd::kTracks; t++) setIfDiff(kParamMuteFirst + t, mPattern.tracks[t].mute);
+  for (int t = 0; t < kUiTracks; t++) setIfDiff(kParamMuteFirst + t, mPattern.tracks[t].mute);
 }
 
 void Oddstep::SetParamFromUI(int idx, double value)
@@ -164,7 +172,7 @@ void Oddstep::OnIdle()
   take(mPattern.length, GetParam(kParamLength)->Value());
   take(mPattern.swing, GetParam(kParamSwing)->Value());
   take(mPattern.seedLocked, GetParam(kParamSeedLock)->Value());
-  for (int t = 0; t < odd::kTracks; t++) take(mPattern.tracks[t].mute, GetParam(kParamMuteFirst + t)->Value());
+  for (int t = 0; t < kUiTracks; t++) take(mPattern.tracks[t].mute, GetParam(kParamMuteFirst + t)->Value());
   if (changed) Publish();
 
   const int note = mLearnedNote.exchange(-1);
@@ -186,7 +194,7 @@ void Oddstep::RandomizeLane(int track, int lane)
     const double a = std::clamp(mAmount, 0.05, 1.0);
     // move v toward a random value in [lo, hi] by the dice amount
     auto nudge = [&](int v, int lo, int hi) { const double target = lo + u(mRng) * (hi - lo); return Clamp((int)std::lround(v + (target - v) * a), lo, hi); };
-    const int t0 = track < 0 ? 0 : track, t1 = track < 0 ? odd::kTracks : track + 1;
+    const int t0 = track < 0 ? 0 : track, t1 = track < 0 ? kUiTracks : track + 1;
     for (int t = t0; t < t1; t++) {
       odd::Track& tr = p.tracks[t];
       const int len = tr.length ? tr.length : p.length;
@@ -225,6 +233,17 @@ void Oddstep::RandomizeTrack(int track)
   }
 }
 
+void Oddstep::RandomizeAllTracks()
+{
+  mUndo.push_back(mPattern);
+  for (int t = 0; t < kUiTracks; t++)
+    for (int l = 0; l < kNumLanes; l++) {
+      if (mPattern.tracks[t].drum && (l == kLanePitch || l == kLanePitchVar || l == kLanePitchRange)) continue;
+      RandomizeLane(t, l);
+      mUndo.pop_back();
+    }
+}
+
 void Oddstep::RandomizeStep(int track, int step)
 {
   Edit([&](odd::Pattern& p) {
@@ -259,7 +278,7 @@ void Oddstep::PastePage(int toPage, int track)
 {
   if (!mHaveClip || toPage == mClipPage) return;
   Edit([&](odd::Pattern& p) {
-    const int t0 = track < 0 ? 0 : track, t1 = track < 0 ? odd::kTracks : track + 1;
+    const int t0 = track < 0 ? 0 : track, t1 = track < 0 ? kUiTracks : track + 1;
     for (int t = t0; t < t1; t++)
       for (int i = 0; i < odd::kStepsPerPage; i++)
         p.tracks[t].steps[toPage * odd::kStepsPerPage + i] = mClip.tracks[t].steps[mClipPage * odd::kStepsPerPage + i];
@@ -269,7 +288,7 @@ void Oddstep::PastePage(int toPage, int track)
 void Oddstep::FillAllPages(int fromPage, int track)
 {
   Edit([&](odd::Pattern& p) {
-    const int t0 = track < 0 ? 0 : track, t1 = track < 0 ? odd::kTracks : track + 1;
+    const int t0 = track < 0 ? 0 : track, t1 = track < 0 ? kUiTracks : track + 1;
     for (int t = t0; t < t1; t++)
       for (int pg = 0; pg < odd::kSteps / odd::kStepsPerPage; pg++)
         if (pg != fromPage)
@@ -295,7 +314,7 @@ std::string Oddstep::TempMidiPath(int track) const
   std::error_code ec;
   auto dir = std::filesystem::temp_directory_path(ec);
   char name[64];
-  if (track < 0) std::snprintf(name, sizeof name, "Oddstep %d bars.mid", mExportBars);
+  if (track < 0 || ODD_SINGLE) std::snprintf(name, sizeof name, ODD_SINGLE ? "Oddstep One %d bars.mid" : "Oddstep %d bars.mid", mExportBars);
   else std::snprintf(name, sizeof name, "Oddstep %c %d bars.mid", 'A' + track, mExportBars);
   return (dir / name).string();
 }
@@ -338,7 +357,7 @@ int Oddstep::UnserializeState(const IByteChunk& chunk, int startPos)
   int q = chunk.Get(&exportBars, pos);
   if (q >= 0) { pos = q; pos = chunk.Get(&track, pos); pos = chunk.Get(&page, pos); pos = chunk.Get(&tab, pos); pos = chunk.Get(&scale, pos); }
   mExportBars = std::clamp(exportBars, 1, 64);
-  mTrack = std::clamp(track, 0, odd::kTracks - 1);
+  mTrack = std::clamp(track, 0, kUiTracks - 1);
   mPage = std::clamp(page, 0, 3);
   mTab = std::clamp(tab, 0, 3);
   if (scale > 0.3f && scale < 2.f) mScale = scale;
@@ -346,7 +365,7 @@ int Oddstep::UnserializeState(const IByteChunk& chunk, int startPos)
   mPattern.length = (uint8_t)GetParam(kParamLength)->Int();
   mPattern.swing = (uint8_t)GetParam(kParamSwing)->Int();
   mPattern.seedLocked = GetParam(kParamSeedLock)->Bool();
-  for (int t = 0; t < odd::kTracks; t++) mPattern.tracks[t].mute = GetParam(kParamMuteFirst + t)->Bool();
+  for (int t = 0; t < kUiTracks; t++) mPattern.tracks[t].mute = GetParam(kParamMuteFirst + t)->Bool();
   mUndo.clear();
   Publish();
   return pos;
