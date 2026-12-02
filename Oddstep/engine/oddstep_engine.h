@@ -14,6 +14,9 @@ constexpr int kNumScales = 15;      // last one is Custom
 enum Direction : uint8_t { kForward = 0, kBackward, kPendulum, kRandom, kNumDirections };
 enum RatchetType : uint8_t { kEven = 0, kAccel, kDecel, kNumRatchetTypes };
 enum Division : uint8_t { kDiv32 = 0, kDiv16T, kDiv16, kDiv8T, kDiv8, kDiv4, kNumDivisions };
+// The lanes (step settings shown as bars). A muted lane is ignored: its neutral value is used instead.
+enum Lane : uint8_t { kLaneNote = 0, kLaneVelocity, kLanePitch, kLanePitchVar, kLanePitchRange, kLaneGate, kLaneGateVar,
+                      kLaneGateRange, kLaneRatchet, kLaneRatchetChance, kLaneRatchetVar, kNumLanes };
 
 struct Step {
   uint8_t on = 0;
@@ -44,7 +47,8 @@ struct Track {
   int8_t swing = -1;         // -1 = pattern swing, else 50-75
   int8_t scale = -1;         // -1 = pattern scale, else scale index (root and custom notes stay the pattern's)
   uint8_t mute = 0;
-  uint8_t pad[3] = {};
+  uint8_t pad = 0;
+  uint16_t laneMute = 0;     // bit per Lane
   Step steps[kSteps];
 };
 
@@ -58,7 +62,17 @@ struct Pattern {
   uint8_t seedLocked = 0;
   uint32_t seed = 1;
   Track tracks[kTracks];
+  // Capture: loop the last `captureLen` steps each track played before `captureAt` (song position in
+  // quarter notes), as they were played. Slip: the chance, each pass, that a captured step rolls afresh.
+  uint8_t capture = 0;
+  uint8_t captureLen = 8;    // steps, 2-64
+  uint8_t slip = 0;          // %, 0-100
+  uint8_t pad2 = 0;
+  double captureAt = 0.0;
 };
+
+// The count whose step and dice a track's `count`-th tick replays (Capture), or `count` itself.
+int64_t CapturedCount(const Pattern& p, int track, int64_t count);
 
 const char* ScaleName(int scale);
 // semitone mask (bit n = n semitones above the root) of a scale; Custom uses `customMask`
@@ -118,7 +132,8 @@ private:
 
 // Standard MIDI File (format 0, 96 ppq) of `bars` 4/4 bars from song start. track < 0: all tracks
 // (each on its own channel), else just that track.
-std::vector<uint8_t> ExportMidi(const Pattern& p, int bars, int track, double tempo);
+// startPpq: where in the song to start (the Capture point when a loop is captured, so the file holds it).
+std::vector<uint8_t> ExportMidi(const Pattern& p, int bars, int track, double tempo, double startPpq = 0.0);
 
 void InitPattern(Pattern& p);   // the default pattern a new instance starts with
 

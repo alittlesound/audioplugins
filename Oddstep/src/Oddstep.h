@@ -66,6 +66,9 @@ public:
   void RandomizeStep(int track, int step);
   void ClearTrack(int track);
   void NewRoll();                                // a new seed
+  // Capture: loop the last CaptureLen steps heard (from now); again: let go
+  void ToggleCapture();
+  double SongPosition() const { return mPpqNow.load(std::memory_order_relaxed); }
 
   // Pages: copy one 16-step page to others, for one track (track >= 0) or all.
   void CopyPage(int page) { mClipPage = page; mHaveClip = true; mClip = mPattern; }
@@ -127,6 +130,7 @@ private:
   std::atomic<int> mPlayhead[odd::kTracks];
   std::atomic<bool> mPlaying { false };
   std::atomic<double> mTempo { 120.0 };
+  std::atomic<double> mPpqNow { 0.0 };
   std::atomic<int> mLearnTrack { -1 };
   std::atomic<int> mLearnedNote { -1 };
 };

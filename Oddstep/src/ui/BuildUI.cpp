@@ -296,6 +296,11 @@ public:
     for (size_t r = 0; r < lanes.size(); r++) {
       const Field* f = lanes[r];
       const float y0 = kLanesT + r * kLaneH;
+      const bool lm = f->lane >= 0 && ((pat.tracks[t].laneMute >> f->lane) & 1);
+      const IRECT mr = MuteRect((int)r);
+      g.FillRoundRect(lm ? kInk : kWhite, mr, 8.f);
+      g.DrawRoundRect(lm ? kInk : kLine, mr.GetPadded(-0.75f), 8.f, nullptr, 1.5f);
+      g.DrawText(Txt(g, 16.f, lm ? kWhite : kInkSoft, kBold), "M", mr);
       const IRECT dice = DiceRect((int)r);
       g.FillRoundRect(kWhite, dice, 8.f);
       g.DrawRoundRect(kLine, dice.GetPadded(-0.75f), 8.f, nullptr, 1.5f);
@@ -311,6 +316,7 @@ public:
         const float x = CellX(j) + 5, bottom = y0 + kBarBottom;
         IColor c = FieldColor(f);
         if (!live) c.A = 80;
+        if (lm) c.A = (int)(c.A * 0.35f);
         const IRECT bar(x, bottom - hgt, x + kCellW - 10, bottom);
         g.FillRoundRect(c, bar, 4.f, 4.f, 1.f, 1.f);
         if (!mP.mTrackView && i == mP.mStep) g.DrawRoundRect(kInk, bar.GetPadded(2.f), 5.f, nullptr, 2.f);
@@ -336,6 +342,16 @@ public:
     const auto lanes = LanesFor(EffectiveTab(mP));
     mRow = -1;
     for (size_t r = 0; r < lanes.size(); r++) {
+      if (MuteRect((int)r).Contains(x, y) && lanes[r]->lane >= 0) {   // Alt: this lane on every track
+        const int lane = lanes[r]->lane, t = mP.mTrack;
+        const bool all = mod.A || mod.S;
+        const bool to = !((mP.Pat().tracks[t].laneMute >> lane) & 1);
+        mP.Edit([=](Pattern& pat) {
+          for (int k = all ? 0 : t; k < (all ? kUiTracks : t + 1); k++)
+            pat.tracks[k].laneMute = (uint16_t)(to ? (pat.tracks[k].laneMute | (1u << lane)) : (pat.tracks[k].laneMute & ~(1u << lane)));
+        });
+        return;
+      }
       if (DiceRect((int)r).Contains(x, y)) {
         if (lanes[r]->lane >= 0) mP.RandomizeLane(mod.A || mod.S ? -1 : mP.mTrack, lanes[r]->lane);
         return;
@@ -352,7 +368,8 @@ public:
 
 private:
   static constexpr float kBarMax = 64.f, kBarBottom = 82.f;
-  static IRECT DiceRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kHeadL, y0 + 26, kHeadL + 44, y0 + 70); }
+  static IRECT MuteRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kHeadL, y0 + 26, kHeadL + 40, y0 + 70); }
+  static IRECT DiceRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kHeadL + 46, y0 + 26, kHeadL + 90, y0 + 70); }
 
   void Paint(float x, float y, const IMouseMod& mod) {
     const auto lanes = LanesFor(EffectiveTab(mP));
@@ -762,35 +779,54 @@ void BuildUI(IGraphics* g, Oddstep& p)
     return b;
   };
 
+  // the header, left to right (a cursor so the buttons pack after the name; Oddstep One's tag is wider)
+  float hx = ODD_SINGLE ? 290 : 222;
+  auto next = [&](float w, float gap = 6) { const float x = hx; hx += w + gap; return x; };
+
   // pattern settings
-  hdr(256, 160, [&p]() { return "Length: " + std::to_string(p.Pat().length) + ""; }, nullptr)
+  hdr(next(112), 112, [&p]() { return std::to_string(p.Pat().length) + " steps"; }, nullptr)
     ->Menu([&p](IPopupMenu& m) { for (int l = 1; l <= odd::kSteps; l++) { auto* it = m.AddItem((std::to_string(l) + " steps").c_str()); if (l == p.Pat().length) it->SetChecked(true); } },
            [&p](int i) { p.Edit([i](Pattern& pat) { pat.length = (uint8_t)(i + 1); }); if (p.mPage * 16 >= i + 1) { p.mPage = i / 16; p.Touch(); } })
     ->SetTooltip("Pattern length. A track can have its own length in its settings.");
-  auto* scaleBtn = hdr(424, 200, [&p]() { return std::string("Scale: ") + kRootNames[p.Pat().root] + " " + odd::ScaleName(p.Pat().scale) + ""; }, nullptr);
-  hdr(632, 130, [&p]() { return "Swing " + std::to_string(p.Pat().swing) + "%"; }, nullptr)
+  auto* scaleBtn = hdr(next(ODD_SINGLE ? 160 : 178), ODD_SINGLE ? 160 : 178, [&p]() { return std::string(kRootNames[p.Pat().root]) + " " + odd::ScaleName(p.Pat().scale); }, nullptr);
+  scaleBtn->SetTooltip("Scale");
+  hdr(next(108, 14), 108, [&p]() { return "Swing " + std::to_string(p.Pat().swing) + "%"; }, nullptr)
     ->Menu([&p](IPopupMenu& m) { for (int s = 50; s <= 75; s++) { auto* it = m.AddItem((std::to_string(s) + "%").c_str()); if (s == p.Pat().swing) it->SetChecked(true); } },
            [&p](int i) { p.Edit([i](Pattern& pat) { pat.swing = (uint8_t)(50 + i); }); });
 
-  hdr(790, 76, L("Undo"), [&p](IControl*) { p.Undo(); })->Enabled([&p]() { return p.CanUndo(); });
-  hdr(874, 86, L("Freeze"), [&p](IControl*) { p.Freeze(); p.Touch(); })->SetTooltip("Remember the pattern as it is now");
-  hdr(968, 86, L("Revert"), [&p](IControl*) { p.Revert(); })->Enabled([&p]() { return p.HasFrozen(); });
-  hdr(1062, 92, L("Seed"), [&p](IControl*) { p.Edit([](Pattern& pat) { pat.seedLocked = !pat.seedLocked; }, false); },
+  hdr(next(62), 62, L("Undo"), [&p](IControl*) { p.Undo(); })->Enabled([&p]() { return p.CanUndo(); });
+  hdr(next(72), 72, L("Freeze"), [&p](IControl*) { p.Freeze(); p.Touch(); })->SetTooltip("Remember the pattern as it is now");
+  hdr(next(72, 14), 72, L("Revert"), [&p](IControl*) { p.Revert(); })->Enabled([&p]() { return p.HasFrozen(); });
+
+  // Capture (+ its length) and Slip
+  hdr(next(88, 2), 88, L("Capture"), [&p](IControl*) { p.ToggleCapture(); }, [&p]() { return p.Pat().capture != 0; })
+    ->SetTooltip("Capture: keep looping the last steps you heard (how many: the menu next to it). Click again to let go.");
+  hdr(next(50), 50, [&p]() { return std::to_string(p.Pat().captureLen); }, nullptr)
+    ->Menu([&p](IPopupMenu& m) { for (int n : { 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 48, 64 }) { auto* it = m.AddItem((std::to_string(n) + " steps").c_str()); if (n == p.Pat().captureLen) it->SetChecked(true); } },
+           [&p](int i) { static const int k[13] = { 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 48, 64 }; const int n = k[std::clamp(i, 0, 12)]; p.Edit([n](Pattern& pat) { pat.captureLen = (uint8_t)n; }, false); })
+    ->SetTooltip("How many steps Capture keeps");
+  hdr(next(90, 14), 90, [&p]() { return "Slip " + std::to_string(p.Pat().slip) + "%"; }, nullptr)
+    ->Menu([&p](IPopupMenu& m) { for (int v = 0; v <= 50; v += 5) { auto* it = m.AddItem((std::to_string(v) + "%").c_str()); if (v == p.Pat().slip) it->SetChecked(true); } },
+           [&p](int i) { const int v = i * 5; p.Edit([v](Pattern& pat) { pat.slip = (uint8_t)v; }, false); })
+    ->SetTooltip("Slip: each time round, the chance a captured step plays fresh dice, so the loop drifts");
+
+  hdr(next(66, 4), 66, L("Seed"), [&p](IControl*) { p.Edit([](Pattern& pat) { pat.seedLocked = !pat.seedLocked; }, false); },
       [&p]() { return p.Pat().seedLocked != 0; })
     ->SetTooltip("Seed lock. Off: the dice roll again every time the pattern comes round. On: every pass plays the same rolls, and Drag MIDI exports exactly those.");
-  hdr(1162, 52, L(""), [&p](IControl*) { p.NewRoll(); })->Dice()->SetTooltip("New roll: a new set of dice rolls (a new seed)");
-  hdr(1222, 92, [&p]() { for (int i = 0; i < 4; i++) if (std::fabs(p.Scale() - kScales[i]) < 0.01f) return std::string(kScaleNames[i]) + ""; return std::string("Size"); }, nullptr)
+  hdr(next(46, 12), 46, L(""), [&p](IControl*) { p.NewRoll(); })->Dice()->SetTooltip("New roll: a new set of dice rolls (a new seed). Your steps don't change.");
+  hdr(next(78, 12), 78, [&p]() { for (int i = 0; i < 4; i++) if (std::fabs(p.Scale() - kScales[i]) < 0.01f) return std::string(kScaleNames[i]); return std::string("Size"); }, nullptr)
     ->Menu([&p](IPopupMenu& m) { for (int i = 0; i < 4; i++) { auto* it = m.AddItem(kScaleNames[i]); if (std::fabs(p.Scale() - kScales[i]) < 0.01f) it->SetChecked(true); } },
            [&p](int i) { p.SetScale(kScales[i]); })
     ->SetTooltip("Window size");
-  auto* drag = new Btn(IRECT(1330, hT, 1470, hB), L("Drag MIDI"), nullptr, nullptr, Btn::kRedBtn);
+  const float dragL = hx, barsL = 1572 - 82;
+  auto* drag = new Btn(IRECT(dragL, hT, barsL - 4, hB), L("Drag MIDI"), nullptr, nullptr, Btn::kRedBtn);
   drag->Down([&p](IControl* c, const IMouseMod&) {
     const std::string path = p.TempMidiPath(-1);
     if (p.WriteMidiFile(path.c_str(), -1)) c->GetUI()->InitiateExternalFileDragDrop(path.c_str(), c->GetRECT());
   });
   drag->SetTooltip(ODD_SINGLE ? "Drag the pattern into your DAW as a MIDI clip" : "Drag the pattern into your DAW as a MIDI clip (every track on its own channel). Drag a track's name for just that track.");
   g->AttachControl(drag);
-  g->AttachControl((new Btn(IRECT(1474, hT, 1572, hB), [&p]() { return std::to_string(p.mExportBars) + " bars"; }, nullptr, nullptr, Btn::kRedBtn))
+  g->AttachControl((new Btn(IRECT(barsL, hT, 1572, hB), [&p]() { return std::to_string(p.mExportBars) + " bars"; }, nullptr, nullptr, Btn::kRedBtn))
     ->Menu([&p](IPopupMenu& m) { for (int b : { 1, 2, 4, 8, 16, 32 }) { auto* it = m.AddItem((std::to_string(b) + " bars").c_str()); if (b == p.mExportBars) it->SetChecked(true); } },
            [&p](int i) { static const int k[6] = { 1, 2, 4, 8, 16, 32 }; p.mExportBars = k[std::clamp(i, 0, 5)]; p.Touch(); }));
 

@@ -77,7 +77,7 @@ static double Roll(uint32_t seed, int track, int64_t key, int what)
   return (double)(h >> 11) * (1.0 / 9007199254740992.0);
 }
 
-enum { kRollNote = 1, kRollPitch, kRollPitchAmt, kRollGate, kRollGateAmt, kRollRatchet, kRollRatchetVar, kRollRatchetAmt, kRollDir };
+enum { kRollNote = 1, kRollPitch, kRollPitchAmt, kRollGate, kRollGateAmt, kRollRatchet, kRollRatchetVar, kRollRatchetAmt, kRollDir, kRollSlip };
 
 static int TrackLength(const Pattern& p, const Track& t)
 {
@@ -107,6 +107,20 @@ int StepForCount(const Pattern& p, int track, int64_t count)
   }
 }
 
+int64_t CapturedCount(const Pattern& p, int track, int64_t count)
+{
+  if (!p.capture || count < 0) return count;
+  const int64_t n = std::clamp<int>(p.captureLen, 2, kSteps);
+  const int64_t anchor = (int64_t)std::floor(p.captureAt * StepsPerQuarter(p.tracks[track].division) + 1e-9);
+  if (count < anchor) return count;
+  const int64_t pos = (count - anchor) % n;
+  int64_t m = anchor - n + pos;
+  if (m < 0) m = pos;                                        // captured before n steps had played
+  // Slip: after the first pass, a captured step sometimes plays fresh dice (only for that pass)
+  if (p.slip > 0 && count >= anchor + n && Roll(p.seed, track, count, kRollSlip) * 100.0 < p.slip) return count;
+  return m;
+}
+
 // ---------------------------------------------------------------- notes
 
 void CollectNotes(const Pattern& p, double fromPpq, double toPpq, std::vector<NoteEvent>& out, const ScaleState* scale)
@@ -126,23 +140,27 @@ void CollectNotes(const Pattern& p, double fromPpq, double toPpq, std::vector<No
     // a step can sound from half a step early to a step and a half late (swing + nudge)
     const int64_t c0 = (int64_t)std::floor(fromPpq * spq) - 2;
     const int64_t c1 = (int64_t)std::ceil(toPpq * spq) + 1;
+    const uint16_t lm = t.laneMute;
+    auto muted = [lm](int lane) { return (lm >> lane) & 1; };
     for (int64_t c = std::max<int64_t>(0, c0); c <= c1; c++) {
-      const int si = StepForCount(p, ti, c);
+      const int64_t m = CapturedCount(p, ti, c);            // what this tick replays (Capture), else c
+      const int si = StepForCount(p, ti, m);
       if (si < 0) continue;
       const Step& s = t.steps[si];
       if (!s.on) continue;
-      const int64_t key = p.seedLocked ? c % cycle : c;
+      const int64_t key = p.seedLocked ? m % cycle : m;
       const double stepStart = c * stepLen;
       const double offsetSteps = ((c & 1) ? swingDelay : 0.0) + std::clamp<int>(s.nudge, -50, 50) / 100.0;
       const double onPpq = std::max(0.0, stepStart + offsetSteps * stepLen);
       if (onPpq < fromPpq || onPpq >= toPpq) continue;
-      if (Roll(p.seed, ti, key, kRollNote) * 100.0 >= s.chance) continue;
+      if (!muted(kLaneNote) && Roll(p.seed, ti, key, kRollNote) * 100.0 >= s.chance) continue;
 
-      int note = s.pitch;
+      int note = 0;
       if (t.drum) note = t.baseNote;
       else {
-        int degree = s.pitch;
-        if (Roll(p.seed, ti, key, kRollPitch) * 100.0 < s.pitchVarChance && s.pitchRange > 0) {
+        int degree = muted(kLanePitch) ? 0 : s.pitch;
+        if (!muted(kLanePitchVar) && !muted(kLanePitchRange) &&
+            Roll(p.seed, ti, key, kRollPitch) * 100.0 < s.pitchVarChance && s.pitchRange > 0) {
           const int r = std::clamp<int>(s.pitchRange, 1, 7);
           int move = 1 + (int)(Roll(p.seed, ti, key, kRollPitchAmt) * 2 * r); // 1..2r
           move = move <= r ? -move : move - r;                                  // -r..-1, 1..r
@@ -151,27 +169,31 @@ void CollectNotes(const Pattern& p, double fromPpq, double toPpq, std::vector<No
         note = DegreeToNote(t.baseNote, ss.root, mask, degree);
       }
 
-      double gate = std::clamp<int>(s.gate, 5, 100);
-      if (Roll(p.seed, ti, key, kRollGate) * 100.0 < s.gateVarChance && s.gateRange > 0) {
+      double gate = muted(kLaneGate) ? 50.0 : std::clamp<int>(s.gate, 5, 100);
+      if (!muted(kLaneGateVar) && !muted(kLaneGateRange) &&
+          Roll(p.seed, ti, key, kRollGate) * 100.0 < s.gateVarChance && s.gateRange > 0) {
         const double a = Roll(p.seed, ti, key, kRollGateAmt) * 2.0 - 1.0;
         gate = std::clamp(gate + a * std::clamp<int>(s.gateRange, 0, 50), 5.0, 100.0);
       }
       double noteLen = s.tie ? stepLen * 1.02 : stepLen * gate / 100.0;
 
       int hits = 1;
-      if (s.ratchet > 1 && Roll(p.seed, ti, key, kRollRatchet) * 100.0 < s.ratchetChance) {
+      const bool ratchetVarOn = !muted(kLaneRatchetVar);
+      if (muted(kLaneRatchet)) {
+        // repeats lane off: no ratchets
+      } else if (s.ratchet > 1 && (muted(kLaneRatchetChance) || Roll(p.seed, ti, key, kRollRatchet) * 100.0 < s.ratchetChance)) {
         hits = std::clamp<int>(s.ratchet, 1, 4);
-        if (Roll(p.seed, ti, key, kRollRatchetVar) * 100.0 < s.ratchetVarChance) {
+        if (ratchetVarOn && Roll(p.seed, ti, key, kRollRatchetVar) * 100.0 < s.ratchetVarChance) {
           int other = 2 + (int)(Roll(p.seed, ti, key, kRollRatchetAmt) * 2); // 2 or 3, then skip `hits`
           if (other >= hits) other++;
           hits = std::min(other, 4);
         }
-      } else if (s.ratchet <= 1 && s.ratchetVarChance > 0 &&
+      } else if (ratchetVarOn && s.ratchet <= 1 && s.ratchetVarChance > 0 &&
                  Roll(p.seed, ti, key, kRollRatchetVar) * 100.0 < s.ratchetVarChance) {
         hits = 2 + (int)(Roll(p.seed, ti, key, kRollRatchetAmt) * 3); // 2-4
       }
 
-      const uint8_t vel = (uint8_t)std::clamp<int>(s.velocity, 1, 127);
+      const uint8_t vel = muted(kLaneVelocity) ? 100 : (uint8_t)std::clamp<int>(s.velocity, 1, 127);
       if (hits == 1) {
         out.push_back({ onPpq, noteLen, t.channel, (uint8_t)note, vel, (uint8_t)ti });
         continue;
@@ -275,7 +297,7 @@ void Player::Process(const Pattern& p, bool playing, double ppqStart, double tem
 
   for (int t = 0; t < kTracks; t++) {
     const int64_t c = (int64_t)std::floor(ppqStart * StepsPerQuarter(p.tracks[t].division));
-    mPlayhead[t] = StepForCount(p, t, c);
+    mPlayhead[t] = StepForCount(p, t, CapturedCount(p, t, c));
   }
 }
 
@@ -289,13 +311,15 @@ static void VarLen(std::vector<uint8_t>& o, uint32_t v)
   while (n) o.push_back(b[--n]);
 }
 
-std::vector<uint8_t> ExportMidi(const Pattern& p, int bars, int track, double tempo)
+std::vector<uint8_t> ExportMidi(const Pattern& p, int bars, int track, double tempo, double startPpq)
 {
   constexpr int kPpq = 96;
   bars = std::clamp(bars, 1, 64);
   const double endPpq = bars * 4.0;
+  startPpq = std::max(0.0, startPpq);
   std::vector<NoteEvent> notes;
-  CollectNotes(p, 0.0, endPpq, notes);
+  CollectNotes(p, startPpq, startPpq + endPpq, notes);
+  for (NoteEvent& n : notes) n.ppq -= startPpq;
   struct E { int tick; int on; uint8_t ch, note, vel; };
   std::vector<E> ev;
   for (const NoteEvent& n : notes) {

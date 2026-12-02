@@ -12,8 +12,11 @@
 #include "ui/Theme.h"
 #endif
 
+static_assert((int)Oddstep::kLaneNote == (int)odd::kLaneNote && (int)Oddstep::kLaneRatchetVar == (int)odd::kLaneRatchetVar &&
+              (int)Oddstep::kNumLanes == (int)odd::kNumLanes, "plug-in and engine lanes must match");
+
 namespace {
-constexpr int kStateVersion = 1;
+constexpr int kStateVersion = 2;
 constexpr int kMaxUndo = 64;
 }
 
@@ -95,6 +98,7 @@ void Oddstep::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   }
   for (int t = 0; t < odd::kTracks; t++) mPlayhead[t].store(mPlayer.PlayingStep(t), std::memory_order_relaxed);
   mPlaying.store(playing, std::memory_order_relaxed);
+  if (playing) mPpqNow.store(GetPPQPos(), std::memory_order_relaxed);
   mTempo.store(tempo, std::memory_order_relaxed);
 
   // a MIDI effect has no audio, but some hosts still hand us buffers
@@ -267,6 +271,12 @@ void Oddstep::ClearTrack(int track)
   Edit([&](odd::Pattern& p) { for (odd::Step& s : p.tracks[track].steps) s = odd::Step(); });
 }
 
+void Oddstep::ToggleCapture()
+{
+  const double at = SongPosition();
+  Edit([at](odd::Pattern& p) { p.capture = !p.capture; if (p.capture) p.captureAt = at; }, false);
+}
+
 void Oddstep::NewRoll()
 {
   Edit([&](odd::Pattern& p) { p.seed = (uint32_t)mRng() | 1u; });
@@ -301,7 +311,7 @@ void Oddstep::FillAllPages(int fromPage, int track)
 
 bool Oddstep::WriteMidiFile(const char* path, int track)
 {
-  const std::vector<uint8_t> data = odd::ExportMidi(mPattern, mExportBars, track, HostTempo());
+  const std::vector<uint8_t> data = odd::ExportMidi(mPattern, mExportBars, track, HostTempo(), mPattern.capture ? mPattern.captureAt : 0.0);
   FILE* f = std::fopen(path, "wb");
   if (!f) return false;
   const bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
@@ -348,7 +358,7 @@ int Oddstep::UnserializeState(const IByteChunk& chunk, int startPos)
   int version = 0, size = 0;
   pos = chunk.Get(&version, pos);
   pos = chunk.Get(&size, pos);
-  if (pos < 0 || version < 1 || size != (int)sizeof(odd::Pattern)) return pos;
+  if (pos < 0 || version < 2 || size != (int)sizeof(odd::Pattern)) return pos;   // 1 was never released
   odd::Pattern p;
   pos = chunk.GetBytes(&p, size, pos);
   if (pos < 0) return pos;

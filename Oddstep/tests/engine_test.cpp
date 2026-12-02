@@ -271,6 +271,53 @@ static void TestExport()
   CHECK(one.size() < f.size());
 }
 
+// Capture replays the last N steps heard; Slip lets some of them roll afresh; muted lanes are ignored
+static void TestCaptureSlipMutes()
+{
+  Pattern p = Fresh();
+  p.length = 16;
+  for (int i = 0; i < 16; i++) { p.tracks[0].steps[i].on = 1; p.tracks[0].steps[i].chance = 50; }
+  auto pattern = [&](double a, double b) { std::vector<int> v; for (auto& n : Notes(p, a, b)) if (n.track == 0) v.push_back((int)std::lround((n.ppq - a) * 4)); return v; };
+  const auto heard = pattern(8.0, 10.0);          // the 8 steps before the capture point (ppq 10 = step 40)
+  p.capture = 1; p.captureLen = 8; p.captureAt = 10.0;
+  CHECK(pattern(10.0, 12.0) == heard);
+  CHECK(pattern(30.0, 32.0) == heard);
+  CHECK(pattern(8.0, 10.0) == heard);             // before the capture point nothing changes
+  p.slip = 50;
+  int differ = 0;
+  for (int k = 0; k < 20; k++) if (pattern(12.0 + k * 2, 14.0 + k * 2) != heard) differ++;
+  CHECK(differ > 10);
+  CHECK(pattern(10.0, 12.0) == heard);            // the first pass is always as captured
+  // a captured melody keeps its pitches
+  Pattern m = Fresh();
+  m.length = 16;
+  for (int i = 0; i < 16; i++) { Step& s = m.tracks[4].steps[i]; s.on = 1; s.pitch = (int8_t)(i % 7); s.pitchVarChance = 50; s.pitchRange = 3; }
+  auto notes = [&](double a, double b) { std::vector<int> v; for (auto& n : Notes(m, a, b)) v.push_back(n.note); return v; };
+  const auto mel = notes(4.0, 5.0);
+  m.capture = 1; m.captureLen = 4; m.captureAt = 5.0;
+  CHECK(notes(5.0, 6.0) == mel && notes(9.0, 10.0) == mel);
+  // lane mutes
+  Pattern q = Fresh();
+  q.length = 1;
+  Step& s = q.tracks[0].steps[0];
+  s.on = 1; s.chance = 0; s.velocity = 20; s.ratchet = 3; s.ratchetChance = 100; s.gate = 10;
+  CHECK(Notes(q, 0, 0.25).empty());
+  q.tracks[0].laneMute = 1u << kLaneNote;
+  auto v = Notes(q, 0, 0.25);
+  CHECK(v.size() == 3 && v[0].velocity == 20);
+  q.tracks[0].laneMute |= (1u << kLaneRatchet) | (1u << kLaneVelocity) | (1u << kLaneGate);
+  v = Notes(q, 0, 0.25);
+  CHECK(v.size() == 1 && v[0].velocity == 100 && std::fabs(v[0].length - 0.125) < 1e-9);
+  q.tracks[0].laneMute = 1u << kLaneRatchetChance;
+  s.chance = 100; s.ratchetChance = 0;
+  CHECK(Notes(q, 0, 0.25).size() == 3);           // chance lane off: the repeats always happen
+  // Drag MIDI of a captured loop starts at the capture point
+  const auto f1 = ExportMidi(p, 2, -1, 120, 10.0);
+  p.slip = 0;
+  const auto f2 = ExportMidi(p, 2, -1, 120, 10.0);
+  CHECK(!f1.empty() && !f2.empty());
+}
+
 int main()
 {
   TestScales();
@@ -281,6 +328,7 @@ int main()
   TestPlayerBlocks();
   TestPlayerLoopAndScale();
   TestExport();
+  TestCaptureSlipMutes();
   std::printf(gFail ? "%d check(s) failed\n" : "all engine tests passed\n", gFail);
   return gFail ? 1 : 0;
 }
