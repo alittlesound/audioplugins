@@ -148,3 +148,26 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - 16 LFOs in two rows of eight compact cards (186 x 296). The chip bar shrinks its text when the chips would not fit.
 - Heights 864 closed, 1488 open (1200 x 648 / 1116 at 100%).
 - Owner's plan: release Mist, Droplets and Alloy together (tags mist-v1.0.0, droplets-v1.0.0, alloy-v1.0.0 on main).
+
+## Meloddity (`Meloddity/`, 1.0.0 in progress)
+
+- A **MIDI effect** set up like Oddstep and OddArp (`aumi`, `auval -v aumi MlOd Alts`), but self-contained: its UI
+  (`src/ui/Theme.h`, `Controls.h`) is its own, in forest green and cream (approved mockup "Meloddity – UI mockup").
+  Branch `meloddity` was cut from `main`, so it doesn't depend on the Oddstep branch.
+- Owner's design: after a Eurorack stochastic sequencer (its faders, four rhythm knobs, melody and rhythm dice),
+  plus four LFOs (one per rhythm knob, Sync/Free, Dice LFOs), velocity variation with a base velocity, harmony chance
+  with intervals in the key's scale, a global key, transpose from played keys, length 2-64 (typed or dragged),
+  a Now Playing display and Drag MIDI. The owner dropped a step strip, a note view, Lock and Restart.
+  Don't name the module on the plug-in or in its docs (NOTICE.md describes it without its name).
+- Engine (`engine/meloddity_engine.*`, no iPlug2 code): `WalkPass` turns one pass of the loop into steps from the
+  dice (seeded rolls keyed by the step's index, plus the pass number when Realtime is on); `Collect` is pure
+  (settings, tempo, transpose, song range -> notes), so playback and Drag MIDI agree. Ties stop at the loop point
+  (each loop starts a note) so a note can never be cut off by a lookahead limit. Free LFOs turn song position into
+  seconds with the current tempo.
+- Every panel setting is an iPlug parameter (64); the three seeds, Drag MIDI bars, the transposition and the window
+  scale are in the state chunk after them. The AU test plays 8 s, saves state, restores it into a second instance
+  and checks it plays the same notes.
+- iPlug2 text entry needs `DisablePrompt(false)` on the control (it's off by default). On Linux the prompt is a
+  GTK dialog; on the Mac an inline field.
+- Linux screenshots: the standalone app first shows "Please check the audio settings" (no sound card in the
+  container); click OK at (94, 43), then move the window to 0,0.
