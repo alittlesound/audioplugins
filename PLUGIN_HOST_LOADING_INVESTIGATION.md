@@ -172,3 +172,22 @@ auval -v aumi OdSp Alts
 Also report the exact Logic Pro version (Logic Pro > About Logic Pro) and whether Oddstep One and OddArp show the same blank-editor behavior. These details help distinguish AU validation/registration from a Logic-specific editor-rendering problem.
 
 The next source change, if justified by these diagnostics, should be isolated on fix/plugin-host-loading-investigation, include a targeted regression test where possible, and be recorded in this Markdown file.
+
+
+## User confirmation: all three AUs affected (2026-12-03)
+
+The user confirmed that Oddstep, Oddstep One, and OddArp all exhibit the blank-editor symptom in Logic. This strongly prioritizes shared AU/editor infrastructure over plug-in-specific layout code. VST3/custom-folder investigation is paused at the user's request.
+
+### Shared editor lifecycle inspected
+
+In Oddstep/src/Oddstep.cpp, the shared plug-in constructor installs mMakeGraphicsFunc and mLayoutFunc under IPLUG_EDITOR. The layout callback returns immediately if g->NControls() is nonzero; otherwise it calls oddplug::ui::BuildUI(g, *this). Oddstep One compiles this shared source with ODD_SINGLE enabled, and OddArp reuses the shared UI controls/theme. The all-three symptom is therefore consistent with a shared editor lifecycle, graphics initialization, or host-view issue.
+
+The existing AU GUI test creates the Cocoa view and hosts it in a basic NSWindow, then checks dimensions and a coarse pixel-brightness threshold. That test does not exercise Logic's exact hosting environment. Its screenshot demonstrates successful rendering in the test host, not guaranteed rendering in Logic.
+
+### Scope decision
+
+Per user request, this phase focuses exclusively on AU behavior in Logic. The custom Ableton VST3 folder and VST3 loading issue are deferred. No source changes have been made pending a host-side AU diagnostic.
+
+### Next requested diagnostic
+
+Run `auval -v aumi OdSp Alts` on the user's Mac and provide the full output, plus the Logic Pro version. Since all three AU editors fail, also test whether the AU windows are blank in a fresh Logic project, to rule out project-specific saved editor state.
