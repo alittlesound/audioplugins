@@ -237,11 +237,11 @@ int main(int argc, char** argv)
     for (int i = 0; i < 100 && !answered; i++) pump(0.1);
     if (!vc) { printf("FAIL: out of process (as Logic hosts MIDI FX): no editor\n"); return 1; }
     NSView* rv = vc.view;
-    NSSize sz = vc.preferredContentSize;
-    if (sz.width < 10) sz = rv.frame.size;
-    printf("out of process: editor %.0f x %.0f\n", sz.width, sz.height);
-    if (sz.width < 600 || sz.height < 300) { printf("FAIL: out of process: the editor is too small (%.0f x %.0f)\n", sz.width, sz.height); return 1; }
-    NSWindow* w2 = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, sz.width, sz.height) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    NSSize vsz = vc.preferredContentSize;
+    if (vsz.width < 10) vsz = rv.frame.size;
+    printf("out of process: editor %.0f x %.0f\n", vsz.width, vsz.height);
+    if (vsz.width < 600 || vsz.height < 300) { printf("FAIL: out of process: the editor is too small (%.0f x %.0f)\n", vsz.width, vsz.height); return 1; }
+    NSWindow* w2 = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, vsz.width, vsz.height) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     [w2 setContentViewController:vc];
     [w2 makeKeyAndOrderFront:nil];
     pump(3.0);
