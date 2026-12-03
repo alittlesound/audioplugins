@@ -191,3 +191,33 @@ Per user request, this phase focuses exclusively on AU behavior in Logic. The cu
 ### Next requested diagnostic
 
 Run `auval -v aumi OdSp Alts` on the user's Mac and provide the full output, plus the Logic Pro version. Since all three AU editors fail, also test whether the AU windows are blank in a fresh Logic project, to rule out project-specific saved editor state.
+
+
+## User AU validation result and host version (2026-12-03)
+
+The user reports using the current Logic Pro release in major version 13. The exact minor/build number has not yet been supplied.
+
+The user ran:
+
+```text
+auval -v aumi OdSp Alts
+```
+
+Result: **AU VALIDATION SUCCEEDED**.
+
+Observed details:
+- Audio Unit type/subtype/manufacturer: `aumi` / `OdSp` / `Alts`.
+- AU name: Oddstep; component version 1.0.0.
+- Component open and initialization tests pass.
+- Required, recommended, and optional property checks pass.
+- Cocoa UI discovery reports one available view, `Oddstep_View`, and that view passes the validator's custom-UI check.
+- Published parameter metadata is present for all 11 parameters; parameter tests pass.
+- The only reported warning is that the preset name is not retained in retrieved class data; class-info validation still passes. This warning is not presently linked to the blank editor symptom.
+
+Interpretation: the AU is registered and its component and Cocoa UI factory are visible to Apple's validator. This does **not** test whether Logic 13 successfully embeds the returned Cocoa view or whether iPlug2's IGraphics controls render in Logic. The remaining investigation should focus on the host-specific editor attach/draw path rather than basic AU registration.
+
+### Next discriminating check
+
+Capture the macOS Console messages at the moment a blank editor is opened in Logic. In Console, select the Mac, start streaming, filter for `Logic Pro`, `Oddstep`, and `AUHostingService` (where available), then open one blank AU editor and copy any warnings/errors from that time. A screenshot of the blank Logic editor and confirmation whether the same occurs in a brand-new empty project would also help distinguish host view attachment from project-restored state.
+
+No plug-in source changes have been made. Continue to keep all investigation changes on `fix/plugin-host-loading-investigation`; leave `oddstep` untouched.
