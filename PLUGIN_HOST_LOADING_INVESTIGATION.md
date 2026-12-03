@@ -90,3 +90,39 @@ These checks have not yet been run on the user's Mac.
 ## Current conclusion
 
 There are concrete investigation targets: the VST3 category metadata, the AU GUI test's weak visual assertion, and packaged font resources. The current evidence does not establish a single root cause. No plug-in source code has been changed in this investigation commit.
+
+
+## CI artifact inspection (2026-12-03)
+
+Inspected the three actual macOS Actions job logs and downloaded the published ZIP artifacts.
+
+- All three workflows ran on an Apple-silicon GitHub Actions image.
+- The VST3 and AU executables in the packages are universal Mach-O binaries containing both `arm64` and `x86_64`.
+- The build logs show `codesign --verify --deep --strict` passing for the installed bundles.
+- The Titillium Web font files are present in each plug-in bundle's `Contents/Resources`.
+- `auval` passes for all three AU components.
+- `pluginval` completes VST3 and AU scanning, cold/warm open, state, automation, and bus tests for all three plug-ins.
+- The Oddstep AU GUI test artifact contains a full 1200 × 836 screenshot with the complete sequencer UI rendered. The after-click screenshot also records the step interaction. This is stronger evidence than the test's current pixel-brightness threshold alone.
+
+These findings make an Apple-silicon architecture mismatch or missing font resource in the CI package less likely. They do not prove that the user's installed files are identical to these packages or that the same build loads in their exact DAW versions.
+
+### Clean-package comparison
+
+The exact CI-produced packages were downloaded and inspected:
+
+- `Oddstep-mac.zip`
+- `OddstepOne-mac.zip`
+- `OddArp-mac.zip`
+
+These are suitable for a controlled clean-install comparison on the user's Mac. Before installing, remove/backup old copies from the user plug-in folders, install one package, clear quarantine only if macOS marks it, then rescan the DAW. This should be done one plug-in at a time to avoid duplicate or stale bundles.
+
+### Revised working hypothesis
+
+The user's Logic screenshot (a compact editor window with only the plug-in name visible) differs substantially from the full editor rendered by the CI AU GUI host. The user's Ableton error is generic and does not identify a VST3 load stage. Highest-value next checks are:
+
+1. Confirm whether the user installed the CI ZIPs or a different build/download.
+2. Compare installed bundle version/build identity and architecture against the CI packages.
+3. Test a clean install of the exact CI package.
+4. Capture macOS plug-in load diagnostics and exact DAW versions if the clean CI package reproduces the failure.
+
+No plugin source code has been modified yet; this phase is narrowing the failure before choosing a code change.
