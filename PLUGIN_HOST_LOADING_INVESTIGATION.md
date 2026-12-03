@@ -1,0 +1,92 @@
+# MIDI Plug-in Host-Loading Investigation
+
+**Repository:** `alittlesound/audioplugins`  
+**Base branch:** `oddstep`  
+**Investigation branch:** `fix/plugin-host-loading-investigation`  
+**Date:** 2026-12-03
+
+## Reported symptoms
+
+- Logic Pro: the Oddstep AU editor window opens, but the editor is blank except for the plug-in name.
+- Ableton Live: Oddstep VST3 is disabled and Live reports: “This VST3 plug-in could not be opened.”
+- The user's Mac uses Apple silicon.
+- The Ableton disabled-plug-in details identify track `9-Oddstep` but provide no lower-level error or code.
+
+The supplied screenshots demonstrate these symptoms for Oddstep. They do not establish that Oddstep One and OddArp fail identically.
+
+## Branch and change policy
+
+This investigation is isolated on `fix/plugin-host-loading-investigation`, created from `oddstep`. The original `oddstep` branch has not been modified.
+
+## Existing CI results
+
+The three supplied GitHub Actions runs previously reported success. Their workflows include build/test stages and automated AU/VST3 validation. Passing CI validation does not guarantee successful loading in the user's exact DAW versions or correct GUI rendering on the user's Mac.
+
+## Source findings
+
+### MIDI-effect configuration
+
+All three plug-ins are configured as MIDI effects:
+
+- `PLUG_CHANNEL_IO "0-0"`
+- `PLUG_TYPE 2`
+- MIDI input and output enabled
+- UI enabled
+- AU component type `aumi`
+
+The AU component identifiers are distinct:
+
+| Plug-in | AU subtype | AU factory | VST3 bundle identifier |
+|---|---|---|---|
+| Oddstep | `OdSp` | `Oddstep_Factory` | `com.alittlesound.vst3.Oddstep` |
+| Oddstep One | `OdS1` | `OddstepOne_Factory` | `com.alittlesound.vst3.OddstepOne` |
+| OddArp | `OdAr` | `OddArp_Factory` | `com.alittlesound.vst3.OddArp` |
+
+The three `config.h` files set `VST3_SUBCATEGORY` to `Instrument|Generator`, despite the plug-ins being configured as MIDI effects. This is a configuration inconsistency worth checking against the iPlug2/VST3 requirements; it is not yet proven to cause Live's load failure.
+
+### Shared editor implementation
+
+- Oddstep One reuses the editor and plug-in implementation from `../Oddstep/src`, with `ODD_SINGLE` enabled.
+- OddArp reuses Oddstep's shared UI controls and theme.
+- A defect in shared UI code or resource handling could therefore affect multiple plug-ins.
+
+Oddstep's editor loads Titillium Web font resources before building controls. The packaged AU and VST3 bundles should be inspected to confirm that the fonts are included in the location expected by iPlug2.
+
+### Existing AU GUI test
+
+`Oddstep/tests/au_gui_test.mm` instantiates the AU, opens its Cocoa editor view, captures an image, and applies a basic pixel-brightness threshold. That threshold is not a strong assertion that the sequencer controls, labels, and grid have actually rendered. A mostly empty or incorrectly rendered editor might still pass. The test should check meaningful UI regions or compare against a known-good render, and preserve screenshots as CI artifacts.
+
+## Recommended diagnostics
+
+These checks have not yet been run on the user's Mac.
+
+1. Open Ableton's disabled-plug-in details and record any expanded diagnostic text. The current screenshot contains only the generic load failure.
+2. Inspect the installed VST3 executable architecture with `file`; confirm `arm64` or a universal binary containing `arm64`.
+3. Inspect `Info.plist`, signature details using `codesign -dv --verbose=4`, and quarantine attributes. Do not assume signing or quarantine is the cause without evidence.
+4. Validate the installed AU directly using `auval -v aumi OdSp Alts` and retain the complete output.
+5. Capture relevant Ableton/Logic and macOS diagnostic logs at plug-in load time.
+6. Inspect the packaged AU/VST3 resource layout, especially the font resources.
+7. Strengthen the AU GUI test so it verifies representative UI regions rather than merely detecting a small amount of brightness.
+8. Verify the correct VST3 subcategory for an iPlug2 MIDI processor and adjust consistently if required.
+
+## Information still needed
+
+- Ableton Live version.
+- Whether the bundles came from CI downloads or were built locally.
+- Output of `file` for the installed VST3 executable.
+- Output of `auval -v aumi OdSp Alts`.
+- Whether Oddstep One and OddArp show the same symptoms.
+
+## Files previously inspected
+
+- `Oddstep/config.h`, `OddstepOne/config.h`, `OddArp/config.h`
+- AU and VST3 Info.plist files for all three plug-ins
+- The three plug-in CMakeLists files
+- Oddstep plug-in and shared UI source
+- OddArp plug-in source
+- `Oddstep/tests/au_gui_test.mm`
+- macOS installation instructions
+
+## Current conclusion
+
+There are concrete investigation targets: the VST3 category metadata, the AU GUI test's weak visual assertion, and packaged font resources. The current evidence does not establish a single root cause. No plug-in source code has been changed in this investigation commit.
