@@ -221,3 +221,31 @@ Interpretation: the AU is registered and its component and Cocoa UI factory are 
 Capture the macOS Console messages at the moment a blank editor is opened in Logic. In Console, select the Mac, start streaming, filter for `Logic Pro`, `Oddstep`, and `AUHostingService` (where available), then open one blank AU editor and copy any warnings/errors from that time. A screenshot of the blank Logic editor and confirmation whether the same occurs in a brand-new empty project would also help distinguish host view attachment from project-restored state.
 
 No plug-in source changes have been made. Continue to keep all investigation changes on `fix/plugin-host-loading-investigation`; leave `oddstep` untouched.
+
+
+## Fresh Logic project and MIDI FX clarification (2026-12-03)
+
+The user tested Oddstep in a brand-new empty Logic project and confirmed that the editor remains blank. This makes project-specific saved editor state an unlikely explanation.
+
+The user also clarified that Oddstep is inserted as a **MIDI effect** in Logic's MIDI FX slot, not as an instrument. This is the intended plug-in role and matches the source configuration and AU component type:
+- AU type `aumi` (MIDI effect)
+- zero audio input/output channels
+- MIDI input and output enabled
+
+Do not change the AU to an instrument or add audio buses as a workaround; that would alter the product's intended MIDI-effect behavior.
+
+### Updated diagnosis
+
+The current evidence now rules down several basic causes:
+- AU registration/component validation succeeds.
+- The AU Cocoa UI class is discoverable by Apple's validator.
+- The symptom reproduces in a fresh Logic project.
+- All three plug-ins share the symptom and shared editor/UI infrastructure.
+
+The leading area to investigate is Logic's hosting of the shared AU Cocoa editor view / iPlug2 IGraphics lifecycle. The validator's custom-UI check alone does not establish that Logic embeds and draws the view successfully.
+
+### Next evidence to collect
+
+Capture Console messages while reproducing the issue with Oddstep in Logic's MIDI FX slot. Filter for `Logic Pro`, `Oddstep`, and `AUHostingService` if present; include errors/warnings around the moment the editor window opens. Also capture the exact Logic 13 minor/build version from Logic Pro > About Logic Pro.
+
+No source code has been changed. Continue work only on `fix/plugin-host-loading-investigation`; keep the original `oddstep` branch untouched.
