@@ -169,5 +169,7 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   and checks it plays the same notes.
 - iPlug2 text entry needs `DisablePrompt(false)` on the control (it's off by default). On Linux the prompt is a
   GTK dialog; on the Mac an inline field.
+- Like Oddstep and OddArp since their Logic/Live fix: a silent stereo output (`PLUG_CHANNEL_IO "0-2"`) while
+  staying an `aumi` MIDI effect, and the AU test also opens it out of process and checks the editor draws.
 - Linux screenshots: the standalone app first shows "Please check the audio settings" (no sound card in the
   container); click OK at (94, 43), then move the window to 0,0.

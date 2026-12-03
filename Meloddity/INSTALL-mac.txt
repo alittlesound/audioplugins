@@ -23,7 +23,8 @@ Logic: put Meloddity in a software instrument track's MIDI FX slot (MIDI FX > Au
 alittlesound > Meloddity) and press play. Notes you play on that track pass through (so you can
 play along), unless "Transpose from keys" is on: then the key you play becomes the melody's root.
 
-Ableton Live: load Meloddity (VST3) on a MIDI track; on an instrument track set
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there):
+load Meloddity (VST3) on a MIDI track; on an instrument track set
 MIDI From > that track > Meloddity.
 
 Drag MIDI: drag the button into a track for a MIDI clip of what Meloddity plays from the start

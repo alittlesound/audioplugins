@@ -13,8 +13,11 @@
 #define BUNDLE_MFR "alittlesound"
 #define BUNDLE_DOMAIN "com"
 
-// A MIDI effect: no audio in or out. Logic shows it in the MIDI FX slot (AU type aumi).
-#define PLUG_CHANNEL_IO "0-0"
+// A MIDI effect (AU type aumi: Logic's MIDI FX slot) that still declares a silent stereo output, as Oddstep and
+// OddArp do. Hosts handle MIDI-only plug-ins badly: Live won't open a VST3 without an audio output, and Logic on
+// Apple silicon (which runs MIDI FX out of process) has trouble with MIDI FX that have no audio bus.
+// The output is always silent.
+#define PLUG_CHANNEL_IO "0-2"
 
 #define PLUG_LATENCY 0
 #define PLUG_TYPE 2
