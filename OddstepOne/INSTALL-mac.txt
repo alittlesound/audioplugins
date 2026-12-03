@@ -21,7 +21,7 @@ Oddstep One is a MIDI effect: it makes notes, no sound. It plays while the DAW's
 Logic: put Oddstep One in a software instrument track's MIDI FX slot (MIDI FX > Audio Units >
 alittlesound > Oddstep One). It sends on MIDI channel 1 unless you change it in the track settings.
 
-Ableton Live: load Oddstep One (VST3) on a MIDI track; on the instrument track set MIDI From > that
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there): load Oddstep One (VST3) on a MIDI track; on the instrument track set MIDI From > that
 track > Oddstep One.
 
 Drag MIDI exports the pattern as a MIDI clip. Lock the Seed first to export exactly the variation you

@@ -1,11 +1,13 @@
 // Hosts the installed Oddstep Audio Unit like Logic does with a MIDI FX: instantiate, initialize, open its
 // Cocoa editor, click a step into track A, then play two seconds of transport at 120 BPM and check that
 // notes come out of the MIDI output (channel 1, C1 = 36), and that they stop when the transport stops.
-// Saves pictures of the editor before and after the click. Usage: au_gui_test before.png after.png
+// Then opens it out of process, as Logic on Apple silicon hosts MIDI FX, and checks its editor draws.
+// Saves pictures of the editor. Usage: au_gui_test before.png after.png out-of-process.png
 // SPDX-License-Identifier: MIT
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AudioUnit/AUCocoaUIView.h>
+#import <CoreAudioKit/CoreAudioKit.h>
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
@@ -217,6 +219,39 @@ int main(int argc, char** argv)
     AudioUnitUninitialize(au);
     AudioComponentInstanceDispose(au);
     printf("editor and MIDI output OK\n");
+
+    // Out of process, the way Logic on Apple silicon hosts MIDI FX: the plug-in runs in Apple's hosting
+    // service and the host gets its editor through a view controller.
+    __block AUAudioUnit* remote = nil;
+    __block NSError* remoteErr = nil;
+    [AUAudioUnit instantiateWithComponentDescription:d options:kAudioComponentInstantiation_LoadOutOfProcess
+                                   completionHandler:^(AUAudioUnit* unit, NSError* err) { remote = unit; remoteErr = err; }];
+    for (int i = 0; i < 100 && !remote && !remoteErr; i++) pump(0.1);
+    if (!remote) { printf("FAIL: could not load the AU out of process (%s)\n", remoteErr ? remoteErr.localizedDescription.UTF8String : "timeout"); return 1; }
+    NSError* allocErr = nil;
+    if (![remote allocateRenderResourcesAndReturnError:&allocErr]) { printf("FAIL: out of process: render resources (%s)\n", allocErr.localizedDescription.UTF8String); return 1; }
+    printf("out of process: loaded, %lu output bus(es)\n", (unsigned long)remote.outputBusses.count);
+    __block NSViewController* vc = nil;
+    __block bool answered = false;
+    [remote requestViewControllerWithCompletionHandler:^(NSViewController* c) { vc = c; answered = true; }];
+    for (int i = 0; i < 100 && !answered; i++) pump(0.1);
+    if (!vc) { printf("FAIL: out of process (as Logic hosts MIDI FX): no editor\n"); return 1; }
+    NSView* rv = vc.view;
+    NSSize sz = vc.preferredContentSize;
+    if (sz.width < 10) sz = rv.frame.size;
+    printf("out of process: editor %.0f x %.0f\n", sz.width, sz.height);
+    if (sz.width < 600 || sz.height < 300) { printf("FAIL: out of process: the editor is too small (%.0f x %.0f)\n", sz.width, sz.height); return 1; }
+    NSWindow* w2 = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, sz.width, sz.height) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    [w2 setContentViewController:vc];
+    [w2 makeKeyAndOrderFront:nil];
+    pump(3.0);
+    long rred = 0, rlight = 0;
+    Capture(w2, w2.contentView, argc > 3 ? argv[3] : nullptr, &rred, &rlight);
+    printf("out of process: red %ld, light %ld\n", rred, rlight);
+    if (rlight < 1000 || rred < 20) { printf("FAIL: out of process: the editor drew (almost) nothing\n"); return 1; }
+    [w2 orderOut:nil];
+    [remote deallocateRenderResources];
+    printf("out-of-process editor OK\n");
   }
   return 0;
 }

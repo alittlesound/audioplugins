@@ -51,8 +51,8 @@ jobs:
 
       - name: Open the AU editor in a test host, click a step, check MIDI comes out
         run: |
-          clang++ -std=c++17 -fobjc-arc -DODD_SUBTYPE="'OdS1'" -DODD_CLICK_Y=194 -DODD_NOTE=60 Oddstep/tests/au_gui_test.mm -framework Cocoa -framework AudioToolbox -framework CoreAudio -o au_gui_test
-          ./au_gui_test au-editor-before.png au-editor-after.png
+          clang++ -std=c++17 -fobjc-arc -DODD_SUBTYPE="'OdS1'" -DODD_CLICK_Y=194 -DODD_NOTE=60 Oddstep/tests/au_gui_test.mm -framework Cocoa -framework AudioToolbox -framework CoreAudio -framework CoreAudioKit -framework AVFoundation -o au_gui_test
+          ./au_gui_test au-editor-before.png au-editor-after.png au-editor-out-of-process.png
 
       - uses: actions/upload-artifact@v4
         if: always()

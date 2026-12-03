@@ -179,3 +179,7 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   `-DODD_ARP=1 -DODD_VIEW_H=732`: it plays C-E-G in and counts the arp out.
 - Capture and Slip (all three plug-ins): replay the rolls/steps of the last N ticks before the capture point
   (`Captured()`/`CapturedCount()`); Slip re-rolls a tick for one pass. Drag MIDI starts at the capture point.
+- All three declare a silent stereo output (`PLUG_CHANNEL_IO "0-2"`) while staying MIDI effects (AU `aumi`): Live
+  won't open a VST3 without an audio output, and Logic on Apple silicon hosts MIDI FX out of process and had a blank
+  editor with no audio bus. The AU test also opens the AU out of process (AUAudioUnit, LoadOutOfProcess) and checks
+  the editor through requestViewController. Live never lists AU MIDI effects: use the VST3 there.

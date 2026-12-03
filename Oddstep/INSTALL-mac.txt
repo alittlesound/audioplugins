@@ -29,7 +29,7 @@ Logic, several instruments (one per Oddstep track):
      MIDI In Channel > that Oddstep track's channel.
   3. Turn on Input Monitoring (or Record Enable) on those tracks, so they play what they receive.
 
-Ableton Live:
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there):
   Load Oddstep (VST3) on a MIDI track. On each instrument track set MIDI From > that track > Oddstep,
   and pick the channel of the Oddstep track it should play.
 

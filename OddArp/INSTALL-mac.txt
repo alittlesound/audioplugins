@@ -22,7 +22,7 @@ and keeps running on its own clock when the transport is stopped.
 Logic: put OddArp in a software instrument track's MIDI FX slot (MIDI FX > Audio Units >
 alittlesound > OddArp), select the track and play.
 
-Ableton Live: load OddArp (VST3) on a MIDI track you play into; on the instrument track set
+Ableton Live (use the VST3: Live doesn't load Audio Unit MIDI effects, so the AU won't appear there): load OddArp (VST3) on a MIDI track you play into; on the instrument track set
 MIDI From > that track > OddArp (or put the instrument on another track fed from it).
 
 Drag MIDI renders the arp of the last notes you played. Lock the Seed (or Capture a loop) first to
