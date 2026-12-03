@@ -189,11 +189,12 @@ int main(int argc, char** argv)
     printf("after the click: green %ld\n", g1);
     if (g1 <= g0) { printf("FAIL: clicking LFO 1's On did not turn it on\n"); return 1; }
 
-    // eight seconds of transport: 64 sixteenths, some rests and ties (defaults: Rest 10%, Legato 20%)
+    // eight seconds of transport: 64 sixteenths, some rests and ties (defaults: Rest 10%, Legato 20%). The click
+    // above turned LFO 1 on, which moves Note value, so some notes are 1/32s: up to 128 notes (about 40-76 usually).
     pump(0.5);
     if (!Render(au, H, (int)(8.0 * H.rate / 512))) return 1;
     printf("MIDI out: %d note-ons, %d note-offs\n", H.ons, H.offs);
-    if (H.ons < 25 || H.ons > 64) { printf("FAIL: expected 25-64 notes (1/16 for 8 seconds at 120 BPM, minus rests and ties)\n"); return 1; }
+    if (H.ons < 25 || H.ons > 128) { printf("FAIL: expected 25-128 notes (1/16, moved toward 1/32 by LFO 1, for 8 seconds at 120 BPM)\n"); return 1; }
     if (H.wrong) { printf("FAIL: %d notes were outside C2-C4 or not on channel 1\n", H.wrong); return 1; }
     H.playing = false;
     if (!Render(au, H, 4)) return 1;
