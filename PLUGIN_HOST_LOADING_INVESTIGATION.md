@@ -131,3 +131,44 @@ No plugin source code has been modified yet; this phase is narrowing the failure
 ## User installation clarification (2026-12-03)
 
 The user confirmed that they downloaded the ZIP files from the GitHub Actions artifact downloads and copied the plug-ins into the macOS system Audio Plug-Ins folder. This confirms the installed builds originated from the CI artifacts. The exact destination path and whether the individual bundle folders were copied into their format-specific subfolders still need confirmation.
+
+
+## AU-focused investigation (2026-12-03)
+
+The user asked to prioritize the Audio Units in Logic and defer VST3 investigation. The user installed the GitHub Actions ZIP artifacts into the macOS system Audio Plug-Ins folder. The custom Ableton VST3 directory is out of scope for this phase.
+
+### AU source review
+
+Reviewed the AU GUI test, AU component plist, editor setup, shared UI controls, and theme:
+
+- Oddstep/config.h declares a MIDI processor with no audio channels, MIDI input/output, and PLUG_HAS_UI 1.
+- Oddstep-AU-Info.plist declares AU type aumi, subtype OdSp, manufacturer Alts, and factory Oddstep_Factory.
+- The plug-in constructor installs mMakeGraphicsFunc and mLayoutFunc; the latter calls BuildUI when the graphics control count is zero.
+- BuildUI attaches custom IControl subclasses (grid, lanes, inspector, buttons, scale picker). Drawing uses iPlug2 IGraphics and Titillium Web font names.
+- The AU GUI test obtains the Cocoa view from kAudioUnitProperty_CocoaUI, checks the expected 1200 x 804 editor size, and captures a screenshot.
+
+### Important test-quality concern
+
+The GUI test currently treats light >= 1000 sampled bright pixels as proof that the editor drew. That is not a semantic check of the actual controls. Window chrome, a blank light background, or a partial render can contribute bright pixels. The test should eventually verify multiple known UI regions or use a controlled reference image/perceptual comparison. The existing CI screenshot showing a full UI is useful evidence, but the pass/fail assertion itself is weak.
+
+### Current AU hypothesis
+
+The AU component is discovered and Logic opens an editor window, so this does not look like a simple missing-AU registration problem. Remaining possibilities include:
+- iPlug2 Cocoa view / IGraphics attachment or draw lifecycle behaving differently in Logic than in the test host;
+- UI construction or drawing failing after the view is created;
+- a Logic-specific editor scale/resize or graphics backend interaction;
+- stale/duplicate AU registration causing Logic to load a different installed copy than expected.
+
+The existing evidence does not yet identify which one is responsible. No speculative source change has been made.
+
+### Next diagnostic requested
+
+On the user's Mac, run the following in Terminal and paste the complete output:
+
+```bash
+auval -v aumi OdSp Alts
+```
+
+Also report the exact Logic Pro version (Logic Pro > About Logic Pro) and whether Oddstep One and OddArp show the same blank-editor behavior. These details help distinguish AU validation/registration from a Logic-specific editor-rendering problem.
+
+The next source change, if justified by these diagnostics, should be isolated on fix/plugin-host-loading-investigation, include a targeted regression test where possible, and be recorded in this Markdown file.
