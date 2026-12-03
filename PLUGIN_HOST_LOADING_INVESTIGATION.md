@@ -126,3 +126,8 @@ The user's Logic screenshot (a compact editor window with only the plug-in name 
 4. Capture macOS plug-in load diagnostics and exact DAW versions if the clean CI package reproduces the failure.
 
 No plugin source code has been modified yet; this phase is narrowing the failure before choosing a code change.
+
+
+## User installation clarification (2026-12-03)
+
+The user confirmed that they downloaded the ZIP files from the GitHub Actions artifact downloads and copied the plug-ins into the macOS system Audio Plug-Ins folder. This confirms the installed builds originated from the CI artifacts. The exact destination path and whether the individual bundle folders were copied into their format-specific subfolders still need confirmation.
