@@ -335,6 +335,27 @@ static void TestDrift()
   CHECK(ons == 64 || ons == 65);   // 64 steps, plus the next bar's first when the last block reaches past beat 16
 }
 
+static void TestRealtimeRatchets()
+{
+  Pattern p = Fresh();
+  p.length = 1;
+  p.tracks[0].steps[0].on = 1; p.tracks[0].steps[0].ratchet = 4; p.tracks[0].steps[0].ratchetChance = 100;
+  Player pl; pl.Reset(48000);
+  std::vector<MidiOut> out;
+  const double pps = 120.0 / 60.0 / 48000.0;
+  std::vector<double> times;
+  for (long f = 0; f * pps < 4.0; f += 512) {
+    out.clear();
+    pl.Process(p, true, f * pps, 120, 512, out);
+    for (auto& m : out) if ((m.status & 0xF0) == 0x90) times.push_back((f + m.offset) * pps);
+  }
+  if (times.size() < 64 || times.size() > 68) std::printf("ratchet hits: %zu\n", times.size());
+  CHECK(times.size() >= 64 && times.size() <= 68);   // 16 steps x 4, plus the next step if the last block reaches it
+  bool spaced = true;
+  for (size_t i = 1; i < times.size(); i++) spaced &= times[i] - times[i - 1] > 0.05;
+  CHECK(spaced);
+}
+
 int main()
 {
   TestScales();
@@ -347,6 +368,7 @@ int main()
   TestExport();
   TestCaptureSlipMutes();
   TestDrift();
+  TestRealtimeRatchets();
   std::printf(gFail ? "%d check(s) failed\n" : "all engine tests passed\n", gFail);
   return gFail ? 1 : 0;
 }

@@ -121,7 +121,7 @@ public:
 private:
   struct Held { double offPpq; uint8_t channel, note; };
   std::vector<Held> mHeld;
-  std::vector<NoteEvent> mScratch;
+  std::vector<NoteEvent> mScratch, mPending;   // mPending: ratchet hits due in a later block
   double mSampleRate = 44100.0;
   double mExpectedPpq = -1.0;
   bool mWasPlaying = false;

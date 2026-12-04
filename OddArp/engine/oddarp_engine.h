@@ -110,7 +110,7 @@ private:
   bool mNeedStart = true;
   struct Sounding { double offPpq; uint8_t channel, note; };
   std::vector<Sounding> mSounding;
-  std::vector<NoteEvent> mScratch;
+  std::vector<NoteEvent> mScratch, mPending;   // mPending: ratchet hits due in a later block
   double mSampleRate = 44100.0, mExpected = -1.0, mFree = 0.0, mPos = 0.0;
   bool mWasPlaying = false;
   int mLaneStep = -1;

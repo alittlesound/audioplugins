@@ -204,6 +204,45 @@ static void TestDrift()
   CHECK(up);   // the arp kept its place (no restarts)
 }
 
+// real time: a ratchet's hits come out at their own times, not squeezed into one block
+static void TestRealtimeRatchets()
+{
+  Settings s;
+  s.ratchetChance = 100; s.repMin = 4; s.repMax = 4; s.laneMute = 0;
+  for (auto& l : s.lanes) { l.repMin = 4; l.repMax = 4; }
+  Player p; p.Reset(48000);
+  std::vector<MidiOut> out;
+  p.NoteOn(1, 60, 100, 0);
+  const double pps = 120.0 / 60.0 / 48000.0;
+  std::vector<double> times;
+  for (long f = 0; f * pps < 4.0; f += 512) {
+    out.clear();
+    p.Process(s, true, f * pps, 120, 512, out);
+    for (auto& m : out) if ((m.status & 0xF0) == 0x90) times.push_back((f + m.offset) * pps);
+  }
+  CHECK(times.size() >= 60);
+  bool spaced = true;   // four hits per 1/16 (0.25 beat): about 1/16 of a beat apart
+  for (size_t i = 1; i < times.size(); i++) spaced &= times[i] - times[i - 1] > 0.05;
+  CHECK(spaced);
+  // a small skip in the host's position: the arp stays on the bar's grid (locked to the song position)
+  Settings u; u.mode = kUp;
+  Player q; q.Reset(48000);
+  q.NoteOn(1, 60, 100, 0); q.NoteOn(1, 64, 100, 0); q.NoteOn(1, 67, 100, 0);
+  int n = 0; bool onGrid = true;
+  double pos = 0;
+  for (int b = 0; b < 400; b++) {
+    out.clear();
+    q.Process(u, true, pos, 120, 512, out);
+    for (auto& m : out) if ((m.status & 0xF0) == 0x90) {
+      const double t = (pos + m.offset * pps) * 4.0;   // in 1/16 steps
+      onGrid &= std::fabs(t - std::round(t)) < 0.02;
+      n++;
+    }
+    pos += 512 * pps + (b == 200 ? 0.3 : 0.0);   // the host skips ahead once
+  }
+  CHECK(n > 25 && onGrid);
+}
+
 static void TestExport()
 {
   Settings s;
@@ -222,6 +261,7 @@ int main()
   TestCaptureSeed();
   TestPlayer();
   TestDrift();
+  TestRealtimeRatchets();
   TestExport();
   std::printf(gFail ? "%d check(s) failed\n" : "all arp engine tests passed\n", gFail);
   return gFail ? 1 : 0;

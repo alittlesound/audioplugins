@@ -221,7 +221,7 @@ void Player::Reset(double sampleRate)
 {
   mSampleRate = sampleRate > 0 ? sampleRate : 44100.0;
   mSounding.clear(); mSounding.reserve(256);
-  mScratch.reserve(512);
+  mScratch.reserve(512); mPending.clear(); mPending.reserve(512);
   mExpected = -1.0; mWasPlaying = false; mNeedStart = true; mLaneStep = -1;
 }
 
@@ -269,10 +269,16 @@ void Player::Process(const Settings& s, bool playing, double ppqStart, double te
     // a locate or loop is a jump; a small mismatch between blocks (host drift, rounding) is not, and the
     // notes are taken from where the last block ended so none fall into a gap or play twice
     const bool jump = !mWasPlaying || mExpected < 0 || std::fabs(start - mExpected) > std::max(2.0 * pps, 0.5 * span) + 1e-9;
-    if (jump) { AllNotesOff(out, 0); mNeedStart = true; }
+    if (jump) {
+      AllNotesOff(out, 0);
+      mPending.clear();
+      // the arp keeps its place in the groove through hiccups and forward jumps; it starts again only when
+      // the transport starts or jumps back (a loop or a locate)
+      if (!mWasPlaying || mExpected < 0 || start < mExpected - 0.5) mNeedStart = true;
+    }
     from = jump ? start : mExpected;
   } else {
-    if (mWasPlaying) { AllNotesOff(out, 0); mNeedStart = true; }
+    if (mWasPlaying) { AllNotesOff(out, 0); mPending.clear(); mNeedStart = true; }
     start = from = mFree;
   }
   mWasPlaying = playing;
@@ -310,6 +316,16 @@ void Player::Process(const Settings& s, bool playing, double ppqStart, double te
   }
   mScratch.clear();
   if (mNumLatched > 0 && end > from) CollectArp(s, mLatched, mNumLatched, mStartTick, from, end, mScratch);
+  // a ratchet's later hits can fall after this block: keep them for the block they belong to
+  for (size_t i = 0; i < mPending.size();) {
+    if (mPending[i].ppq < end) { mScratch.push_back(mPending[i]); mPending[i] = mPending.back(); mPending.pop_back(); }
+    else i++;
+  }
+  for (size_t i = 0; i < mScratch.size();) {
+    if (mScratch[i].ppq >= end) { if (mPending.size() < 512) mPending.push_back(mScratch[i]); mScratch[i] = mScratch.back(); mScratch.pop_back(); }
+    else i++;
+  }
+  std::sort(mScratch.begin(), mScratch.end(), [](const NoteEvent& a, const NoteEvent& b) { return a.ppq < b.ppq; });
   for (const NoteEvent& e : mScratch) {
     for (size_t i = 0; i < mSounding.size(); i++)
       if (mSounding[i].channel == e.channel && mSounding[i].note == e.note) {
