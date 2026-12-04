@@ -72,9 +72,9 @@ static void TestChances()
   auto v = Arp(s, c, 0, 4);
   CHECK(v.size() == 8);
   for (auto& e : v) CHECK(((int)std::lround(e.ppq * 4)) % 2 == 1);
-  // muted lane: with the knobs it counts as 100%, on its own as "never"
+  // muted note chance: every note plays, even with Lanes only
   s.laneMute |= 1 << kLNote;
-  CHECK(Arp(s, c, 0, 4).empty());
+  CHECK(Arp(s, c, 0, 4).size() == 16);
   s.source = kBoth; s.noteChance = 100; s.ratchetChance = 0;
   CHECK(Arp(s, c, 0, 4).size() == 16);
 }

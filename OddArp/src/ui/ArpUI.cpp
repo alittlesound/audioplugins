@@ -517,7 +517,7 @@ void BuildUI(IGraphics* g, OddArpPlugin& p)
     std::vector<const char*> lines;
     if (src == oarp::kBoth) lines = { "Knobs + lanes:", "each step's bar scales its knob.", "", "A lane at 100% (or muted):", "the knob works alone.", "", "A knob at 100%:", "the bars are the chances." };
     else if (src == oarp::kKnobs) lines = { "Knobs only:", "the lanes are ignored;", "every note rolls the", "knobs' dice." };
-    else lines = { "Lanes only:", "each step's bar is", "the chance itself.", "", "Muted lanes do nothing." };
+    else lines = { "Lanes only:", "each step's bar is", "the chance itself.", "", "Muted note chance:", "every note plays.", "Other muted lanes: off." };
     float y = r.T;
     for (const char* l : lines) { gr.DrawText(Txt(gr, 15.f, kInkDim, *l && l[std::strlen(l) - 1] == ':' ? kBold : kRegular, EAlign::Near), l, IRECT(r.L, y, r.R, y + 22)); y += 24; }
   }, [&p]() { return std::to_string(p.Set().source); }));

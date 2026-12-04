@@ -127,11 +127,12 @@ void CollectArp(const Settings& s, const Held* held, int n, int64_t startTick, d
   const int laneSteps = std::clamp<int>(s.laneSteps, 1, kLaneSteps);
   const bool useKnobs = s.source != kLanes, useLanes = s.source != kKnobs;
   auto laneOn = [&](int lane) { return useLanes && !((s.laneMute >> lane) & 1); };
-  // a chance: knob times lane; a lane that's off counts as 100% with the knobs, as "never" on its own
+  // a chance: knob times lane. A muted lane takes its chance away: muted note chance means every note plays;
+  // the other muted lanes count as 100% with the knobs, and switch their effect off on their own (Lanes only)
   auto chance = [&](int knob, int laneVal, int lane) {
     const double k = useKnobs ? knob / 100.0 : 1.0;
     double l = 1.0;
-    if (useLanes) l = laneOn(lane) ? laneVal / 100.0 : (useKnobs ? 1.0 : 0.0);
+    if (useLanes) l = laneOn(lane) ? laneVal / 100.0 : ((useKnobs || lane == kLNote) ? 1.0 : 0.0);
     return k * l * 100.0;
   };
   // played velocity and channel: of the most recent key (the arp plays one stream)

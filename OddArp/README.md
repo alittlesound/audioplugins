@@ -31,7 +31,7 @@ chance, ratchet chance, a repeats range per step, gate length and chance, veloci
 - **Knobs + lanes**: each step's bar scales its knob (lanes at 100% or muted: the knobs alone; a knob at
   100%: the bars are the chances).
 - **Knobs only**: lanes ignored.
-- **Lanes only**: each bar is the chance itself; muted lanes do nothing.
+- **Lanes only**: each bar is the chance itself. Muted note chance: every note plays; other muted lanes: off.
 
 Every lane has a mute (M) and a dice. Lanes that would change notes on their own start muted; drawing
 in a lane turns it on. Alt-drag sets every step.
