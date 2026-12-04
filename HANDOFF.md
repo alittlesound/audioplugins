@@ -167,7 +167,10 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
 - Every panel setting is an iPlug parameter (64); the three seeds, Drag MIDI bars, the transposition and the window
   scale are in the state chunk after them. The AU test plays 8 s, saves state, restores it into a second instance
   and checks it plays the same notes.
-- iPlug2 text entry needs `DisablePrompt(false)` on the control (it's off by default). On Linux the prompt is a
+- iPlug2 text entry needs `DisablePrompt(false)` on the control (it's off by default), and on the Mac the text
+  field uses the control's IText font: it must be a loaded font. The default (Roboto) isn't loaded, and in a release
+  build the missing font is a null pointer: clicking the length box crashed Logic. The box now sets its own IText,
+  BuildUI also loads `DEFAULT_FONT` mapped to Titillium, and the AU test clicks the box and types 48. On Linux the prompt is a
   GTK dialog; on the Mac an inline field.
 - Owner's request after the first build: Dice melody sets new fader values (root likely, scale notes often, others
   seldom) and a new range (low C1-C3, 1-2.5 octaves wide); Dice rhythm sets the four rhythm knobs (mostly 1/16 and

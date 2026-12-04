@@ -195,7 +195,15 @@ private:
 
 class LengthBox : public IControl {
 public:
-  LengthBox(const IRECT& r) : IControl(r, kParamLength) { DisablePrompt(false); }
+  LengthBox(const IRECT& r) : IControl(r, kParamLength) {
+    DisablePrompt(false);
+    // The Mac's text field takes its font from this text: it must be one the editor loaded (the default,
+    // Roboto, isn't, and a text field asking for it crashed the plug-in in Logic).
+    IText t(24.f * kEmToNvg, kInk, kBold, EAlign::Center, EVAlign::Middle);
+    t.mTextEntryBGColor = kCard;
+    t.mTextEntryFGColor = kInk;
+    SetText(t);
+  }
   void Draw(IGraphics& g) override {
     Card(g, mRECT, mMouseIsOver ? kCream : kCard, kGreen, 7.f);
     g.DrawRoundRect(kGreen, mRECT.GetPadded(-1.5f), 7.f, nullptr, 3.f);
@@ -292,6 +300,9 @@ void BuildUI(IGraphics* g, MeloddityPlugin& p)
   g->LoadFont(kRegular, FONT_REGULAR_FN);
   g->LoadFont(kSemi, FONT_SEMIBOLD_FN);
   g->LoadFont(kBold, FONT_BOLD_FN);
+  // iPlug2's default font name, mapped to Titillium, so nothing that falls back to the default can ask for a font
+  // that isn't loaded (on the Mac that crashes)
+  g->LoadFont(DEFAULT_FONT, FONT_REGULAR_FN);
   g->EnableMouseOver(true);
   g->EnableTooltips(true);
 

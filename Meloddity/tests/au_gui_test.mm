@@ -16,6 +16,7 @@
 
 static const int kViewH = 972;
 static const AudioUnitParameterID kParamRest = 21;   // the order of EParams in src/Meloddity.h
+static const AudioUnitParameterID kParamLength = 34;
 
 static void pump(double sec) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:sec]]; }
 
@@ -188,6 +189,26 @@ int main(int argc, char** argv)
     Capture(w, v, argc > 2 ? argv[2] : nullptr, &g1, &light);
     printf("after the click: green %ld\n", g1);
     if (g1 <= g0) { printf("FAIL: clicking LFO 1's On did not turn it on\n"); return 1; }
+
+    // click the pattern length box, type 48 into the text field it opens, finish editing: the length is 48
+    // (this crashed Logic once: the text field asked for a font the editor hadn't loaded)
+    Click(w, v, 346, 520);
+    pump(0.5);
+    NSTextField* field = nil;
+    NSMutableArray* todo = [NSMutableArray arrayWithObject:v];
+    while (todo.count && !field) {
+      NSView* x = todo.lastObject; [todo removeLastObject];
+      if ([x isKindOfClass:[NSTextField class]]) field = (NSTextField*)x;
+      [todo addObjectsFromArray:x.subviews];
+    }
+    if (!field) { printf("FAIL: clicking the length box opened no text field\n"); return 1; }
+    [field setStringValue:@"48"];
+    [w makeFirstResponder:nil];   // ends editing, as Return or a click elsewhere does
+    pump(0.5);
+    AudioUnitParameterValue len = 0;
+    AudioUnitGetParameter(au, kParamLength, kAudioUnitScope_Global, 0, &len);
+    printf("length after typing 48: %.0f\n", len);
+    if (std::lround(len) != 48) { printf("FAIL: typing a length didn't set it\n"); return 1; }
 
     // eight seconds of transport: 64 sixteenths, some rests and ties (defaults: Rest 10%, Legato 20%). The click
     // above turned LFO 1 on, which moves Note value, so some notes are 1/32s: up to 128 notes (about 40-76 usually).
