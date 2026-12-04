@@ -169,6 +169,10 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   and checks it plays the same notes.
 - iPlug2 text entry needs `DisablePrompt(false)` on the control (it's off by default). On Linux the prompt is a
   GTK dialog; on the Mac an inline field.
+- Owner's request after the first build: Dice melody sets new fader values (root likely, scale notes often, others
+  seldom) and a new range (low C1-C3, 1-2.5 octaves wide); Dice rhythm sets the four rhythm knobs (mostly 1/16 and
+  1/8). Both also roll new seeds. The three panel dice buttons are cream and flash dark green for 250 ms on each
+  press (`Btn::kDiceBtn`).
 - Like Oddstep and OddArp since their Logic/Live fix: a silent stereo output (`PLUG_CHANNEL_IO "0-2"`) while
   staying an `aumi` MIDI effect, and the AU test also opens it out of process and checks the editor draws.
 - Linux screenshots: the standalone app first shows "Please check the audio settings" (no sound card in the

@@ -220,8 +220,40 @@ void MeloddityPlugin::SetParamFromUI(int idx, double v)
   SendParameterValueFromDelegate(idx, GetParam(idx)->GetNormalized(), true);   // the panel shows it
 }
 
-void MeloddityPlugin::DiceMelody() { mMelSeed = (uint32_t)mRng() | 1u; mRev++; }
-void MeloddityPlugin::DiceRhythm() { mRhySeed = (uint32_t)mRng() | 1u; mRev++; }
+// The dice set the controls to new, musical values (so you can see and tweak what they rolled) and roll new
+// random numbers for the notes.
+void MeloddityPlugin::DiceMelody()
+{
+  // faders: the root always likely; other notes of the scale often; notes outside it seldom and quietly
+  std::uniform_real_distribution<double> u(0.0, 1.0);
+  const int scale = GetParam(kParamScale)->Int();
+  for (int i = 0; i < 12; i++) {
+    double v;
+    if (i == 0) v = 60 + u(mRng) * 40;
+    else if (mel::InScale(scale, i)) v = u(mRng) < 0.3 ? 0 : 15 + u(mRng) * 85;
+    else v = u(mRng) < 0.85 ? 0 : 5 + u(mRng) * 20;
+    SetParamFromUI(kParamProb0 + i, std::round(v));
+  }
+  // range: from C1-C3 up, one to two and a half octaves wide
+  const int low = 36 + (int)(u(mRng) * 25);
+  const int high = std::min(96, low + 12 + (int)(u(mRng) * 19));
+  SetParamFromUI(kParamLow, low);
+  SetParamFromUI(kParamHigh, high);
+  mMelSeed = (uint32_t)mRng() | 1u;
+  mRev++;
+}
+
+void MeloddityPlugin::DiceRhythm()
+{
+  std::uniform_real_distribution<double> u(0.0, 1.0);
+  const double nv = u(mRng);   // mostly 1/16 and 1/8
+  SetParamFromUI(kParamNoteValue, nv < 0.5 ? mel::kV16 : nv < 0.8 ? mel::kV8 : nv < 0.9 ? mel::kV4 : mel::kV32);
+  SetParamFromUI(kParamVariation, u(mRng) < 0.35 ? 0.0 : std::round(-60 + u(mRng) * 120));
+  SetParamFromUI(kParamLegato, std::round(u(mRng) * 60));
+  SetParamFromUI(kParamRest, std::round(u(mRng) * 40));
+  mRhySeed = (uint32_t)mRng() | 1u;
+  mRev++;
+}
 
 void MeloddityPlugin::DiceLfos()
 {

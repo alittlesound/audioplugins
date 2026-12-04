@@ -371,8 +371,8 @@ void BuildUI(IGraphics* g, MeloddityPlugin& p)
            [&p](int i) { static const int k[5] = { 1, 2, 4, 8, 16 }; p.mExportBars = k[std::clamp(i, 0, 4)]; }));
 
   // ---- melody
-  g->AttachControl((new Btn(IRECT(kMelR - 20 - 200, kRow1T + 10, kMelR - 20, kRow1T + 50), L("Dice melody"), [&p](IControl*) { p.DiceMelody(); }, nullptr, Btn::kGreenBtn))->Dice())
-    ->SetTooltip("New dice for the melody: other notes, the same faders");
+  g->AttachControl((new Btn(IRECT(kMelR - 20 - 200, kRow1T + 10, kMelR - 20, kRow1T + 50), L("Dice melody"), [&p](IControl*) { p.DiceMelody(); }, nullptr, Btn::kDiceBtn))->Dice())
+    ->SetTooltip("New melody: the faders and range get new settings, and the notes are rolled again");
   g->AttachControl(new ParamBtn(IRECT(kMelR - 20 - 200 - 140, kRow1T + 10, kMelR - 20 - 210, kRow1T + 50), kParamMelRealtime, "Realtime"))
     ->SetTooltip("Realtime: new melody dice every time round the loop");
   for (int i = 0; i < 12; i++) g->AttachControl(new Fader(p, FaderCol(i), kParamProb0 + i, i));
@@ -437,8 +437,8 @@ void BuildUI(IGraphics* g, MeloddityPlugin& p)
 
   // ---- rhythm
   const float bT = kRow3T + 10, bB = kRow3T + 50;
-  g->AttachControl((new Btn(IRECT(kRhyR - 20 - 200, bT, kRhyR - 20, bB), L("Dice rhythm"), [&p](IControl*) { p.DiceRhythm(); }, nullptr, Btn::kGreenBtn))->Dice())
-    ->SetTooltip("New dice for the rhythm: other lengths, rests and ties, the same knobs");
+  g->AttachControl((new Btn(IRECT(kRhyR - 20 - 200, bT, kRhyR - 20, bB), L("Dice rhythm"), [&p](IControl*) { p.DiceRhythm(); }, nullptr, Btn::kDiceBtn))->Dice())
+    ->SetTooltip("New rhythm: the four rhythm knobs get new settings, and the lengths, rests and ties are rolled again");
   g->AttachControl(new ParamBtn(IRECT(kRhyR - 360, bT, kRhyR - 230, bB), kParamRhyRealtime, "Realtime"))->SetTooltip("Realtime: new rhythm dice every time round the loop");
   g->AttachControl(new ParamBtn(IRECT(kRhyR - 450, bT, kRhyR - 370, bB), kParamAllow32, "1/32"))->SetTooltip("Variation may pick 1/32 notes");
   g->AttachControl(new ParamBtn(IRECT(kRhyR - 570, bT, kRhyR - 460, bB), kParamTriplets, "Triplets"))->SetTooltip("Variation may pick triplets");
@@ -474,7 +474,7 @@ void BuildUI(IGraphics* g, MeloddityPlugin& p)
   }
 
   // ---- LFOs
-  g->AttachControl((new Btn(IRECT(kRight - 20 - 190, kRow4T + 10, kRight - 20, kRow4T + 50), L("Dice LFOs"), [&p](IControl*) { p.DiceLfos(); }, nullptr, Btn::kGreenBtn))->Dice())
+  g->AttachControl((new Btn(IRECT(kRight - 20 - 190, kRow4T + 10, kRight - 20, kRow4T + 50), L("Dice LFOs"), [&p](IControl*) { p.DiceLfos(); }, nullptr, Btn::kDiceBtn))->Dice())
     ->SetTooltip("New shape, rate, amount and phase for all four LFOs (on or off stays as it is)");
   for (int l = 0; l < mel::kNumLfos; l++) {
     const IRECT c = LfoCard(l);

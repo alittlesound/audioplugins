@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <string>
@@ -69,11 +70,12 @@ private:
   std::string mLast;
 };
 
-// A button. Styles: on a panel (cream card; dark green when on), a dice button on a panel (green), in the
-// header (green), and the header's cream one (Drag MIDI, Dice all). A menu button builds its menu when clicked.
+// A button. Styles: on a panel (cream card; dark green when on), a dice button on a panel (cream, flashing dark
+// green each time it is pressed), in the header (green), and the header's cream one (Drag MIDI, Dice all).
+// A menu button builds its menu when clicked.
 class Btn : public IControl {
 public:
-  enum Style { kPanelBtn, kGreenBtn, kHeadBtn, kCreamBtn };
+  enum Style { kPanelBtn, kGreenBtn, kHeadBtn, kCreamBtn, kDiceBtn };
   Btn(const IRECT& r, std::function<std::string()> label, std::function<void(IControl*)> action,
       std::function<bool()> isOn = nullptr, Style style = kPanelBtn, float size = 16.f)
   : IControl(r), mLabel(std::move(label)), mAction(std::move(action)), mIsOn(std::move(isOn)), mStyle(style), mSize(size) {}
@@ -83,9 +85,10 @@ public:
   Btn* Down(std::function<void(IControl*, const IMouseMod&)> f) { mDown = std::move(f); return this; }
 
   void Draw(IGraphics& g) override {
-    const bool on = mIsOn && mIsOn();
+    const bool on = (mIsOn && mIsOn()) || Flashing();
     IColor fill = kCard, line = kPanelLine, fg = kInk;
     switch (mStyle) {
+    case kDiceBtn: if (on) { fill = kGreenDark; line = kGreenDark; fg = kCream; } else if (mMouseIsOver) fill = kCream; break;
     case kPanelBtn: if (on) { fill = kGreenDark; line = kGreenDark; fg = kCream; } else if (mMouseIsOver) fill = kCream; break;
     case kGreenBtn: fill = mMouseIsOver ? kGreenDark : kGreen; line = kGreenDark; fg = kCream; break;
     case kHeadBtn: fill = mMouseIsOver ? kGreenDark : kHeadBtn; line = kHeadBtnLine; fg = kCream; break;
@@ -98,7 +101,7 @@ public:
     if (mDice) {
       const float s = std::min(24.f, mRECT.H() - 14.f);
       const IRECT ir = t.empty() ? mRECT.GetCentredInside(s, s) : IRECT(mRECT.L + 14, mRECT.MH() - s / 2, mRECT.L + 14 + s, mRECT.MH() + s / 2);
-      DrawDice(g, ir, fg);
+      DrawDice(g, ir, mStyle == kDiceBtn && !on ? kGreen : fg);
       tr.L = ir.R + 2;
     }
     if (mBuild) {   // a menu: small arrow on the right (the font has no arrow glyph)
@@ -109,7 +112,7 @@ public:
     if (!t.empty()) g.DrawText(Fit(g, Txt(g, mSize, fg, mStyle == kPanelBtn && !on ? kSemi : kBold), t.c_str(), tr.W() - 14), t.c_str(), tr);
   }
   bool IsDirty() override {
-    const std::string k = Text() + ((mIsOn && mIsOn()) ? "1" : "0");
+    const std::string k = Text() + ((mIsOn && mIsOn()) ? "1" : "0") + (Flashing() ? "f" : "");
     if (k != mLast) { mLast = k; return true; }
     return IControl::IsDirty();
   }
@@ -122,6 +125,7 @@ public:
       return;
     }
     if (mAction) mAction(this);
+    if (mStyle == kDiceBtn) mFlashUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
     SetDirty(false);
   }
   void OnPopupMenuSelection(IPopupMenu* menu, int) override {
@@ -133,6 +137,8 @@ public:
 
 private:
   std::string Text() const { return mLabel ? mLabel() : std::string(); }
+  bool Flashing() const { return std::chrono::steady_clock::now() < mFlashUntil; }
+  std::chrono::steady_clock::time_point mFlashUntil {};
   std::function<std::string()> mLabel;
   std::function<void(IControl*)> mAction;
   std::function<bool()> mIsOn;
