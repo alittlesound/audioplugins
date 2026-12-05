@@ -30,7 +30,8 @@ inline const IColor kTan(255, 138, 127, 94);          // range faders
 inline const IColor kLedOn(255, 76, 196, 106);
 inline const IColor kLedOff(255, 35, 64, 42);
 inline const IColor kKnobLo(255, 220, 211, 184);
-inline const IColor kCreamBtn(255, 220, 211, 184);
+inline const IColor kCreamHover(255, 220, 211, 184);   // cream header buttons under the mouse
+inline const IColor kCreamPress(255, 200, 189, 158);   // and while pressed
 
 inline const char* const kRegular = "Regular";
 inline const char* const kSemi = "SemiBold";

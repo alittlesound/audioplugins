@@ -91,8 +91,8 @@ public:
     case kDiceBtn: if (on) { fill = kGreenDark; line = kGreenDark; fg = kCream; } else if (mMouseIsOver) fill = kCream; break;
     case kPanelBtn: if (on) { fill = kGreenDark; line = kGreenDark; fg = kCream; } else if (mMouseIsOver) fill = kCream; break;
     case kGreenBtn: fill = mMouseIsOver ? kGreenDark : kGreen; line = kGreenDark; fg = kCream; break;
-    case kHeadBtn: fill = mMouseIsOver ? kGreenDark : kHeadBtn; line = kHeadBtnLine; fg = kCream; break;
-    case kCreamBtn: fill = mMouseIsOver ? kCreamBtn : kCream; line = kCream; fg = kGreenDark; break;
+    case kHeadBtn: fill = mMouseIsOver ? kGreenDark : meloddity::ui::kHeadBtn; line = kHeadBtnLine; fg = kCream; break;   // (the colour, not the style of the same name)
+    case kCreamBtn: fill = mPressed ? kCreamPress : (mMouseIsOver ? kCreamHover : kCream); line = fill; fg = kGreenDark; break;
     }
     g.FillRoundRect(fill, mRECT, 8.f);
     g.DrawRoundRect(line, mRECT.GetPadded(-0.75f), 8.f, nullptr, 1.5f);
@@ -112,11 +112,12 @@ public:
     if (!t.empty()) g.DrawText(Fit(g, Txt(g, mSize, fg, mStyle == kPanelBtn && !on ? kSemi : kBold), t.c_str(), tr.W() - 14), t.c_str(), tr);
   }
   bool IsDirty() override {
-    const std::string k = Text() + ((mIsOn && mIsOn()) ? "1" : "0") + (Flashing() ? "f" : "");
+    const std::string k = Text() + ((mIsOn && mIsOn()) ? "1" : "0") + (Flashing() ? "f" : "") + (mPressed ? "p" : "");
     if (k != mLast) { mLast = k; return true; }
     return IControl::IsDirty();
   }
   void OnMouseDown(float x, float y, const IMouseMod& mod) override {
+    mPressed = true; SetDirty(false);
     if (mDown) { mDown(this, mod); return; }
     if (mBuild) {
       mMenu.Clear();
@@ -128,15 +129,18 @@ public:
     if (mStyle == kDiceBtn) mFlashUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
     SetDirty(false);
   }
+  void OnMouseUp(float, float, const IMouseMod&) override { mPressed = false; SetDirty(false); }
   void OnPopupMenuSelection(IPopupMenu* menu, int) override {
+    mPressed = false;
     if (menu && mChosen && menu->GetChosenItemIdx() >= 0) mChosen(menu->GetChosenItemIdx());
     SetDirty(false);
   }
   void OnMouseOver(float x, float y, const IMouseMod& m) override { IControl::OnMouseOver(x, y, m); SetDirty(false); }
-  void OnMouseOut() override { IControl::OnMouseOut(); SetDirty(false); }
+  void OnMouseOut() override { IControl::OnMouseOut(); mPressed = false; SetDirty(false); }
 
 private:
   std::string Text() const { return mLabel ? mLabel() : std::string(); }
+  bool mPressed = false;
   bool Flashing() const { return std::chrono::steady_clock::now() < mFlashUntil; }
   std::chrono::steady_clock::time_point mFlashUntil {};
   std::function<std::string()> mLabel;
