@@ -1,8 +1,9 @@
 # Oddstep
 
-A probability step sequencer for Logic (MIDI FX, Audio Unit) and Ableton Live / Bitwig / Reaper
-(VST3, CLAP). Eight tracks of up to 64 steps (four pages of 16), each on its own MIDI channel, so one
-Oddstep can play eight instruments.
+A probability drum sequencer for Logic (MIDI FX, Audio Unit) and Ableton Live / Bitwig / Reaper
+(VST3, CLAP). Sixteen tracks of up to 64 steps (four pages of 16), shown 8 at a time (Tracks 1–8 /
+9–16). Each track plays one note (General MIDI drums on channel 10 to start) and can have its own
+MIDI channel. For melodies, use [Oddstep One](../OddstepOne/).
 
 ![Oddstep](docs/oddstep.png)
 
@@ -11,8 +12,7 @@ Oddstep can play eight instruments.
 | Setting | What it does |
 |---|---|
 | Note chance | Chance the step plays at all |
-| Velocity | |
-| Pitch, variation chance, range | Melodic tracks: the note in the scale; the chance it moves, and how far (scale steps) |
+| Velocity, variation chance, range | The velocity; the chance it changes, and by how much (±) |
 | Gate length, variation chance, range | Note length as % of a step; the chance it changes, and by how much |
 | Ratchet repeats, type, chance, variation chance | 1-4 hits in the step (even, speeding up, slowing down); the chance it ratchets; the chance the count changes |
 | Tie | Hold into the next step |
@@ -20,9 +20,9 @@ Oddstep can play eight instruments.
 
 ## Tracks
 
-Drum (always plays its note) or Melodic (pitch lane, scale). MIDI channel, note (or Learn from the
-keyboard), own length (polymeter), clock division (1/32 to 1/4, triplets), direction (forward,
-backward, pendulum, random), own swing, own scale. Mute. "Set all steps" sliders set one value on every step.
+MIDI channel, note (or Learn from the keyboard), own length (polymeter), clock division (1/32 to 1/4,
+triplets), direction (forward, backward, pendulum, random), own swing. Mute. "Set all steps" sliders set
+one value on every step.
 
 ## Pattern
 

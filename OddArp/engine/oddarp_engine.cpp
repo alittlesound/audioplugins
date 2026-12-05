@@ -40,7 +40,7 @@ static double Roll(uint32_t seed, int64_t key, int what)
   const uint64_t h = Mix(Mix(Mix((uint64_t)seed * 0x100000001B3ull + 0x51ED) ^ (uint64_t)key) + (uint64_t)what);
   return (double)(h >> 11) * (1.0 / 9007199254740992.0);
 }
-enum { kRNote = 1, kRJump, kRJumpAmt, kRRatchet, kRRepeats, kRType, kRGate, kRGateAmt, kRVel, kRRandom, kRSlip };
+enum { kRNote = 1, kRJump, kRJumpAmt, kRRatchet, kRRepeats, kRType, kRGate, kRGateAmt, kRVel, kRRandom, kRSlip, kRTie };
 
 // ---------------------------------------------------------------- the sequence
 
@@ -202,14 +202,18 @@ void CollectArp(const Settings& s, const Held* held, int n, int64_t startTick, d
     vel = std::clamp(vel, 1, 127);
     const uint8_t ch = s.channel ? s.channel : last->channel;
 
-    const double noteLen = tickLen * gate / 100.0;
+    // tie: the note holds into the next one (a little overlap, so a mono synth plays it legato)
+    const bool tie = Roll(s.seed, key, kRTie) * 100.0 < chance(s.tieChance, L.tie, kLTie);
+    const double noteLen = tie ? tickLen * 1.05 : tickLen * gate / 100.0;
     for (int k = 0; k < nn; k++) {
       const int note = std::clamp(notes[k] + shift, 0, 127);
-      if (hits == 1) { out.push_back({ on, noteLen, ch, (uint8_t)note, (uint8_t)vel, jumped }); continue; }
+      if (hits == 1) { out.push_back({ on, noteLen, ch, (uint8_t)note, (uint8_t)vel, jumped, tie }); continue; }
       auto shape = [&](double x) { return type == kAccel ? std::sqrt(x) : (type == kDecel ? x * x : x); };
       for (int h = 0; h < hits; h++) {
         const double a = shape((double)h / hits) * tickLen, b = shape((double)(h + 1) / hits) * tickLen;
-        out.push_back({ on + a, std::max(tickLen * 0.02, std::min(noteLen, (b - a) * 0.8)), ch, (uint8_t)note, (uint8_t)vel, jumped });
+        const bool lastTied = tie && h == hits - 1;   // a tied ratchet: its last hit holds on
+        const double l = lastTied ? tickLen * 1.05 - a : std::max(tickLen * 0.02, std::min(noteLen, (b - a) * 0.8));
+        out.push_back({ on + a, l, ch, (uint8_t)note, (uint8_t)vel, jumped, lastTied });
       }
     }
   }

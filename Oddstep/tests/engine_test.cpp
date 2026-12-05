@@ -150,6 +150,7 @@ static void TestRatchetsGatePitch()
   CHECK(v.size() == 1 && v[0].note == 36 && v[0].channel == 1);
   Pattern m = Fresh();
   m.length = 1;
+  m.tracks[4].drum = 0; m.tracks[4].baseNote = 60;
   m.tracks[4].steps[0].on = 1;
   m.tracks[4].steps[0].pitch = 2;     // Eb3 in C minor from C3 (60)
   v = Notes(m, 0, 0.25);
@@ -226,6 +227,7 @@ static void TestPlayerLoopAndScale()
   Player q; q.Reset(44100);
   Pattern s = Fresh();
   s.length = 16;
+  s.tracks[4].drum = 0; s.tracks[4].baseNote = 60;
   for (int i = 0; i < 16; i++) { s.tracks[4].steps[i].on = 1; s.tracks[4].steps[i].pitch = 2; }
   out.clear();
   double pos = 0.0;
@@ -291,6 +293,7 @@ static void TestCaptureSlipMutes()
   // a captured melody keeps its pitches
   Pattern m = Fresh();
   m.length = 16;
+  m.tracks[4].drum = 0; m.tracks[4].baseNote = 60;
   for (int i = 0; i < 16; i++) { Step& s = m.tracks[4].steps[i]; s.on = 1; s.pitch = (int8_t)(i % 7); s.pitchVarChance = 50; s.pitchRange = 3; }
   auto notes = [&](double a, double b) { std::vector<int> v; for (auto& n : Notes(m, a, b)) v.push_back(n.note); return v; };
   const auto mel = notes(4.0, 5.0);
@@ -356,6 +359,24 @@ static void TestRealtimeRatchets()
   CHECK(spaced);
 }
 
+static void TestVelocityChance()
+{
+  Pattern p = Fresh();
+  p.length = 1;
+  Step& s = p.tracks[15].steps[0];   // the 16th track
+  s.on = 1; s.velocity = 80; s.velocityVarChance = 100; s.velocityRange = 30;
+  std::set<int> v; bool inRange = true;
+  for (auto& n : Notes(p, 0, 50)) { v.insert(n.velocity); inRange &= n.velocity >= 50 && n.velocity <= 110 && n.track == 15 && n.note == 70; }
+  CHECK(inRange && v.size() > 10);
+  s.velocityVarChance = 0;
+  v.clear(); for (auto& n : Notes(p, 0, 10)) v.insert(n.velocity);
+  CHECK(v.size() == 1 && *v.begin() == 80);
+  s.velocityVarChance = 100;
+  p.tracks[15].laneMute = 1u << kLaneVelocityVar;
+  v.clear(); for (auto& n : Notes(p, 0, 10)) v.insert(n.velocity);
+  CHECK(v.size() == 1);
+}
+
 int main()
 {
   TestScales();
@@ -369,6 +390,7 @@ int main()
   TestCaptureSlipMutes();
   TestDrift();
   TestRealtimeRatchets();
+  TestVelocityChance();
   std::printf(gFail ? "%d check(s) failed\n" : "all engine tests passed\n", gFail);
   return gFail ? 1 : 0;
 }

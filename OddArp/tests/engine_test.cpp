@@ -115,6 +115,39 @@ static void TestJumpsRatchetsGate()
   CHECK(inRange);
 }
 
+static void TestTie()
+{
+  Settings s;
+  const auto c = Chord({ 60, 64, 67 });
+  s.tieChance = 100;
+  auto v = Arp(s, c, 0, 2);
+  bool held = true;
+  for (size_t i = 0; i + 1 < v.size(); i++) held &= v[i].tied && v[i].ppq + v[i].length > v[i + 1].ppq;   // overlaps the next
+  CHECK(v.size() == 8 && held);
+  s.tieChance = 0;
+  v = Arp(s, c, 0, 2);
+  bool apart = true; for (size_t i = 0; i + 1 < v.size(); i++) apart &= !v[i].tied && v[i].ppq + v[i].length < v[i + 1].ppq;
+  CHECK(apart);
+  // fixed ties from the lane (knob at 100%): every other step
+  s.tieChance = 100; s.laneMute &= (uint16_t)~(1u << kLTie);
+  for (int i = 0; i < kLaneSteps; i++) s.lanes[i].tie = (i % 2) ? 100 : 0;
+  v = Arp(s, c, 0, 2);
+  int tied = 0; for (auto& e : v) tied += e.tied;
+  CHECK(tied == 4);
+  // the player hands a tie over without a gap: the next note-on comes before the tied note's off
+  Player p; p.Reset(48000);
+  std::vector<MidiOut> out;
+  Settings u; u.tieChance = 100;
+  p.NoteOn(1, 60, 100, 0); p.NoteOn(1, 67, 100, 0);
+  std::vector<std::pair<int, int>> ev;  // (time, +1 on / -1 off)
+  const double pps = 120.0 / 60.0 / 48000.0;
+  long f = 0;
+  for (; f * pps < 2.0; f += 256) { out.clear(); p.Process(u, true, f * pps, 120, 256, out); for (auto& m : out) ev.push_back({ (int)(f + m.offset), (m.status & 0xF0) == 0x90 ? 1 : -1 }); }
+  int sounding = 0, minAfterFirst = 9;
+  for (size_t i = 0; i < ev.size(); i++) { sounding += ev[i].second; if (i > 0 && i + 1 < ev.size()) minAfterFirst = std::min(minAfterFirst, sounding); }
+  CHECK(minAfterFirst >= 1);   // always at least one note sounding: legato
+}
+
 static void TestCaptureSeed()
 {
   Settings s;
@@ -258,6 +291,7 @@ int main()
   TestModes();
   TestChances();
   TestJumpsRatchetsGate();
+  TestTie();
   TestCaptureSeed();
   TestPlayer();
   TestDrift();

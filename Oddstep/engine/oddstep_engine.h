@@ -6,7 +6,7 @@
 
 namespace odd {
 
-constexpr int kTracks = 8;
+constexpr int kTracks = 16;        // Oddstep shows them 8 at a time
 constexpr int kSteps = 64;          // 4 pages of 16
 constexpr int kStepsPerPage = 16;
 constexpr int kNumScales = 15;      // last one is Custom
@@ -16,7 +16,8 @@ enum RatchetType : uint8_t { kEven = 0, kAccel, kDecel, kNumRatchetTypes };
 enum Division : uint8_t { kDiv32 = 0, kDiv16T, kDiv16, kDiv8T, kDiv8, kDiv4, kNumDivisions };
 // The lanes (step settings shown as bars). A muted lane is ignored: its neutral value is used instead.
 enum Lane : uint8_t { kLaneNote = 0, kLaneVelocity, kLanePitch, kLanePitchVar, kLanePitchRange, kLaneGate, kLaneGateVar,
-                      kLaneGateRange, kLaneRatchet, kLaneRatchetChance, kLaneRatchetVar, kNumLanes };
+                      kLaneGateRange, kLaneRatchet, kLaneRatchetChance, kLaneRatchetVar, kLaneVelocityVar, kLaneVelocityRange,
+                      kNumLanes };
 
 struct Step {
   uint8_t on = 0;
@@ -34,7 +35,8 @@ struct Step {
   uint8_t ratchetType = kEven;
   uint8_t tie = 0;           // hold into the next step
   int8_t nudge = 0;          // % of a step, -50 (early) to +50 (late)
-  uint8_t pad = 0;
+  uint8_t velocityVarChance = 0;
+  uint8_t velocityRange = 20; // +/- velocity, 0-64
 };
 
 struct Track {

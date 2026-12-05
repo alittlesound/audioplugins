@@ -59,7 +59,7 @@ public:
 
   // The dice. `amount` 0-1: how far values move from where they are (1 = anywhere).
   enum Lane { kLaneNote, kLaneVelocity, kLanePitch, kLanePitchVar, kLanePitchRange, kLaneGate, kLaneGateVar,
-              kLaneGateRange, kLaneRatchet, kLaneRatchetChance, kLaneRatchetVar, kNumLanes };
+              kLaneGateRange, kLaneRatchet, kLaneRatchetChance, kLaneRatchetVar, kLaneVelocityVar, kLaneVelocityRange, kNumLanes };
   void RandomizeLane(int track, int lane);       // track < 0: every track
   void RandomizeTrack(int track);
   void RandomizeAllTracks();
@@ -92,10 +92,11 @@ public:
   float Scale() const { return mScale; }
 
   // editor selection (saved with the project so the window comes back as it was)
-  int mTrack = 4;
+  int mTrack = 0;
+  int mBank = 0;           // Oddstep: tracks 1-8 (0) or 9-16 (1) on screen
   int mStep = 0;
   int mPage = 0;
-  int mTab = 1;            // 0 Note, 1 Pitch, 2 Gate length, 3 Ratchet
+  int mTab = 0;            // 0 Note chance, 1 Velocity, 2 Pitch, 3 Gate length, 4 Ratchet
   bool mTrackView = false; // inspector shows the track instead of the step
   bool mAllTracks = false; // page copy scope
   double mAmount = 0.4;    // dice amount

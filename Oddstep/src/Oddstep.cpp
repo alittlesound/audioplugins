@@ -16,7 +16,7 @@ static_assert((int)Oddstep::kLaneNote == (int)odd::kLaneNote && (int)Oddstep::kL
               (int)Oddstep::kNumLanes == (int)odd::kNumLanes, "plug-in and engine lanes must match");
 
 namespace {
-constexpr int kStateVersion = 2;
+constexpr int kStateVersion = 3;
 constexpr int kMaxUndo = 64;
 }
 
@@ -40,7 +40,11 @@ PLUG_CLASS_NAME::PLUG_CLASS_NAME(const InstanceInfo& info)
   // one melodic track on channel 1, from C3; the engine's other tracks stay silent
   mPattern.tracks[0].drum = 0;
   mPattern.tracks[0].baseNote = 60;
+  mPattern.tracks[0].channel = 1;
   mTrack = 0;
+#else
+  // 16 drum tracks, General MIDI notes, all on channel 10 (each can have its own channel)
+  for (auto& tr : mPattern.tracks) { tr.drum = 1; tr.channel = 10; }
 #endif
   mPattern.seed = (uint32_t)mRng() | 1u;
   mShared = mPattern;
@@ -220,6 +224,8 @@ void Oddstep::RandomizeLane(int track, int lane)
         case kLaneRatchet: if (u(mRng) < a) s.ratchet = (uint8_t)(u(mRng) < 0.75 ? 1 : 2 + (int)(u(mRng) * 3)); break;
         case kLaneRatchetChance: s.ratchetChance = (uint8_t)nudge(s.ratchetChance, 0, 100); break;
         case kLaneRatchetVar: s.ratchetVarChance = (uint8_t)nudge(s.ratchetVarChance, 0, 60); break;
+        case kLaneVelocityVar: s.velocityVarChance = (uint8_t)nudge(s.velocityVarChance, 0, 100); break;
+        case kLaneVelocityRange: s.velocityRange = (uint8_t)nudge(s.velocityRange, 0, 64); break;
         }
       }
     }
@@ -258,6 +264,7 @@ void Oddstep::RandomizeStep(int track, int step)
     s.on = 1;
     s.chance = (uint8_t)nudge(s.chance, 10, 100);
     s.velocity = (uint8_t)nudge(s.velocity, 30, 127);
+    s.velocityVarChance = (uint8_t)nudge(s.velocityVarChance, 0, 100);
     if (!p.tracks[track].drum) { s.pitch = (int8_t)nudge(s.pitch, -7, 14); s.pitchVarChance = (uint8_t)nudge(s.pitchVarChance, 0, 100); }
     s.gate = (uint8_t)nudge(s.gate, 5, 100);
     s.gateVarChance = (uint8_t)nudge(s.gateVarChance, 0, 100);
@@ -346,9 +353,9 @@ bool Oddstep::SerializeState(IByteChunk& chunk) const
   chunk.Put(&version);
   chunk.Put(&size);
   chunk.PutBytes(&mPattern, size);
-  const int exportBars = mExportBars, track = mTrack, page = mPage, tab = mTab;
+  const int exportBars = mExportBars, track = mTrack, page = mPage, tab = mTab, bank = mBank;
   const float scale = mScale;
-  chunk.Put(&exportBars); chunk.Put(&track); chunk.Put(&page); chunk.Put(&tab); chunk.Put(&scale);
+  chunk.Put(&exportBars); chunk.Put(&track); chunk.Put(&page); chunk.Put(&tab); chunk.Put(&scale); chunk.Put(&bank);
   return ok;
 }
 
@@ -358,18 +365,19 @@ int Oddstep::UnserializeState(const IByteChunk& chunk, int startPos)
   int version = 0, size = 0;
   pos = chunk.Get(&version, pos);
   pos = chunk.Get(&size, pos);
-  if (pos < 0 || version < 2 || size != (int)sizeof(odd::Pattern)) return pos;   // 1 was never released
+  if (pos < 0 || version < 3 || size != (int)sizeof(odd::Pattern)) return pos;   // 1 and 2 were never released
   odd::Pattern p;
   pos = chunk.GetBytes(&p, size, pos);
   if (pos < 0) return pos;
   mPattern = p;
-  int exportBars = 8, track = 4, page = 0, tab = 1; float scale = 0.75f;
+  int exportBars = 8, track = 0, page = 0, tab = 0, bank = 0; float scale = 0.75f;
   int q = chunk.Get(&exportBars, pos);
-  if (q >= 0) { pos = q; pos = chunk.Get(&track, pos); pos = chunk.Get(&page, pos); pos = chunk.Get(&tab, pos); pos = chunk.Get(&scale, pos); }
+  if (q >= 0) { pos = q; pos = chunk.Get(&track, pos); pos = chunk.Get(&page, pos); pos = chunk.Get(&tab, pos); pos = chunk.Get(&scale, pos); pos = chunk.Get(&bank, pos); }
+  mBank = std::clamp(bank, 0, 1);
   mExportBars = std::clamp(exportBars, 1, 64);
   mTrack = std::clamp(track, 0, kUiTracks - 1);
   mPage = std::clamp(page, 0, 3);
-  mTab = std::clamp(tab, 0, 3);
+  mTab = std::clamp(tab, 0, 4);
   if (scale > 0.3f && scale < 2.f) mScale = scale;
   // the parameters were restored above and win over the pattern's copy of them
   mPattern.length = (uint8_t)GetParam(kParamLength)->Int();

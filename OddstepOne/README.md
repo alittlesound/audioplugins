@@ -1,7 +1,8 @@
 # Oddstep One
 
 The single-track version of [Oddstep](../Oddstep/): one track of up to 64 steps, all four rows of 16 on
-screen at once, with the same chance, ratchet, gate, pitch, nudge, scale, dice and Drag MIDI features.
+screen at once, with the same chance, velocity, ratchet, gate, pitch, nudge, scale, dice and Drag MIDI features (Oddstep
+itself is now the 16-track drum version; Oddstep One is the melodic one).
 A MIDI effect for Logic (AU MIDI FX) and Live / Bitwig / Reaper (VST3, CLAP).
 
 ![Oddstep One](docs/oddstepone.png)

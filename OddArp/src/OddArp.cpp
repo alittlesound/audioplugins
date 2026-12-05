@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-constexpr int kStateVersion = 1;
+constexpr int kStateVersion = 2;
 constexpr int kMaxUndo = 64;
 }
 
@@ -194,6 +194,7 @@ void OddArpPlugin::RandomizeGroup(int group)
       s.gateChance = (uint8_t)nudge(s.gateChance, 0, 80);
       const int lo = nudge(s.gateMin, 5, 60), hi = nudge(s.gateMax, lo, 100);
       s.gateMin = (uint8_t)lo; s.gateMax = (uint8_t)std::max(lo, hi);
+      s.tieChance = (uint8_t)nudge(s.tieChance, 0, 40);
       break;
     }
     }
@@ -218,6 +219,7 @@ void OddArpPlugin::RandomizeLane(int lane)
       case oarp::kLGate: L.gate = (uint8_t)nudge(L.gate, 10, 100); break;
       case oarp::kLGateChance: L.gateChance = (uint8_t)nudge(L.gateChance, 0, 100); break;
       case oarp::kLVelocity: L.velocity = (uint8_t)nudge(L.velocity, 40, 100); break;
+      case oarp::kLTie: L.tie = (uint8_t)nudge(L.tie, 0, 100); break;
       }
     }
   });
@@ -287,7 +289,7 @@ int OddArpPlugin::UnserializeState(const IByteChunk& chunk, int startPos)
   int version = 0, size = 0;
   pos = chunk.Get(&version, pos);
   pos = chunk.Get(&size, pos);
-  if (pos < 0 || version < 1 || size != (int)sizeof(oarp::Settings)) return pos;
+  if (pos < 0 || version < 2 || size != (int)sizeof(oarp::Settings)) return pos;   // 1 was never released
   oarp::Settings s;
   pos = chunk.GetBytes(&s, size, pos);
   if (pos < 0) return pos;

@@ -15,7 +15,7 @@ enum Rate : uint8_t { k4 = 0, k4T, k8D, k8, k8T, k16D, k16, k16T, k32, kNumRates
 enum RatchetType : uint8_t { kEven = 0, kAccel, kDecel, kAny, kNumRatchetTypes };
 // Where the chances come from: knobs times lanes, the knobs alone, or the lanes alone.
 enum Source : uint8_t { kBoth = 0, kKnobs, kLanes, kNumSources };
-enum Lane : uint8_t { kLNote = 0, kLOctave, kLJump, kLRatchet, kLRepeats, kLGate, kLGateChance, kLVelocity, kNumLanes };
+enum Lane : uint8_t { kLNote = 0, kLOctave, kLJump, kLRatchet, kLRepeats, kLGate, kLGateChance, kLVelocity, kLTie, kNumLanes };
 
 // One step of the lanes (they loop over `laneSteps` steps of the arp, whatever notes are held).
 struct LaneStep {
@@ -27,7 +27,7 @@ struct LaneStep {
   uint8_t gate = 60;         // % of a step, 5-100
   uint8_t gateChance = 100;  // % (times the Gate knob)
   uint8_t velocity = 100;    // % of the note's velocity
-  uint8_t pad = 0;
+  uint8_t tie = 100;         // % (times the tie knob)
 };
 
 struct Settings {
@@ -52,12 +52,13 @@ struct Settings {
   uint8_t ratchetType = kEven;
   uint8_t gateChance = 0;
   uint8_t gateMin = 20, gateMax = 90;
+  uint8_t tieChance = 0;     // chance a note holds into the next one (legato)
   uint8_t source = kBoth;
   // lanes
   uint8_t laneSteps = 16;    // 1-32
   // bit per Lane. Lanes start muted where an untouched lane would change things on its own ("Lanes only"):
   // muted, they leave the knob alone with "Knobs + lanes". Drawing in a lane un-mutes it (the editor does that).
-  uint16_t laneMute = (1 << kLJump) | (1 << kLRatchet) | (1 << kLRepeats) | (1 << kLGate) | (1 << kLGateChance);
+  uint16_t laneMute = (1 << kLJump) | (1 << kLRatchet) | (1 << kLRepeats) | (1 << kLGate) | (1 << kLGateChance) | (1 << kLTie);
   // dice
   uint8_t seedLocked = 0;
   uint8_t capture = 0;
@@ -70,7 +71,7 @@ struct Settings {
 
 struct Held { uint8_t note, velocity, channel; uint32_t order; };   // order: when it was pressed
 
-struct NoteEvent { double ppq; double length; uint8_t channel, note, velocity; bool jumped; };
+struct NoteEvent { double ppq; double length; uint8_t channel, note, velocity; bool jumped; bool tied = false; };
 
 double StepsPerQuarter(int rate);
 const char* ModeName(int mode);

@@ -25,9 +25,9 @@
 #define PLUG_DOES_MPE 0
 #define PLUG_DOES_STATE_CHUNKS 1
 #define PLUG_HAS_UI 1
-// The layout's size; the window is this times the scale (Theme.h). At "100%" (0.75): 1200 x 732.
+// The layout's size; the window is this times the scale (Theme.h). At "100%" (0.75): 1200 x 756.
 #define PLUG_WIDTH 1600
-#define PLUG_HEIGHT 976
+#define PLUG_HEIGHT 1008
 #define PLUG_FPS 30
 #define PLUG_SHARED_RESOURCES 0
 #define PLUG_HOST_RESIZE 0

@@ -27,7 +27,7 @@ constexpr float kPageRowT = 100, kPageRowB = 140;
 constexpr int kRows = 4;                                // the one track's 64 steps, 16 to a row
 constexpr float kRowT = 156, kRowH = 76, kRowPitch = 88;
 #else
-constexpr int kRows = odd::kTracks;                     // one row per track
+constexpr int kRows = 8;                                // one row per track, 8 of the 16 at a time
 constexpr float kRowT = 156, kRowH = 48, kRowPitch = 55;
 #endif
 #if ODD_SINGLE
@@ -43,7 +43,7 @@ float CellX(int j) { return kGridL + j * kCellPitch + (j / 4) * kBeatGap; }
 constexpr float kGridR = kGridL + 15 * kCellPitch + 3 * kBeatGap + kCellW;   // 1153
 float RowY(int t) { return kRowT + t * kRowPitch; }
 // which track and step a grid cell is: one row per track (the page picks the steps), or one row per page
-int RowTrack(const Oddstep& p, int row) { return ODD_SINGLE ? 0 : row; }
+int RowTrack(const Oddstep& p, int row) { return ODD_SINGLE ? 0 : p.mBank * 8 + row; }
 int RowStep(const Oddstep& p, int row, int col) { return ODD_SINGLE ? row * 16 + col : p.mPage * 16 + col; }
 int ColAt(float x) {
   for (int j = 0; j < 16; j++) if (x >= CellX(j) - 2 && x < CellX(j) + kCellW + 3) return j;
@@ -131,18 +131,27 @@ const Field kTie { "Tie to next", "", -1, 0, 1,
   [](const Step& s) { return (int)s.tie; }, [](Step& s, int v) { s.tie = (uint8_t)v; },
   [](const Pattern&, int, const Step& s) { return std::string(s.tie ? "Yes" : "No"); }, 1, false };
 
-// the lanes under each tab (Note, Pitch, Gate length, Ratchet)
+const Field kVelVar { "Velocity var. chance", "Chance velocity changes", Oddstep::kLaneVelocityVar, 0, 100,
+  [](const Step& s) { return (int)s.velocityVarChance; }, [](Step& s, int v) { s.velocityVarChance = (uint8_t)v; },
+  [](const Pattern&, int, const Step& s) { return Pct(s.velocityVarChance); }, 1, false };
+const Field kVelRange { "Velocity range", "Max change, \xC2\xB1", Oddstep::kLaneVelocityRange, 0, 64,
+  [](const Step& s) { return (int)s.velocityRange; }, [](Step& s, int v) { s.velocityRange = (uint8_t)v; },
+  [](const Pattern&, int, const Step& s) { return "\xC2\xB1" + std::to_string(s.velocityRange); }, 2, false };
+
+// the tabs: 0 Note chance, 1 Velocity, 2 Pitch (Oddstep One), 3 Gate length, 4 Ratchet
+enum { kTabNote = 0, kTabVelocity, kTabPitch, kTabGate, kTabRatchet, kNumTabs };
 std::vector<const Field*> LanesFor(int tab) {
   switch (tab) {
-  case 0: return { &kVelocity, &kChance };
-  case 1: return { &kPitch, &kPitchVar, &kPitchRange };
-  case 2: return { &kGate, &kGateVar, &kGateRange };
+  case kTabNote: return { &kChance };
+  case kTabVelocity: return { &kVelocity, &kVelVar, &kVelRange };
+  case kTabPitch: return { &kPitch, &kPitchVar, &kPitchRange };
+  case kTabGate: return { &kGate, &kGateVar, &kGateRange };
   default: return { &kRatchet, &kRatchetChance, &kRatchetVar };
   }
 }
 const char* LaneTitle(const Field* f) {
-  if (f == &kPitchVar || f == &kGateVar) return "Variation chance";
-  if (f == &kPitchRange || f == &kGateRange) return "Range";
+  if (f == &kPitchVar || f == &kGateVar || f == &kVelVar) return "Variation chance";
+  if (f == &kPitchRange || f == &kGateRange || f == &kVelRange) return "Range";
   if (f == &kRatchet) return "Repeats";
   if (f == &kRatchetVar) return "Variation chance";
   if (f == &kGate) return "Length";
@@ -150,7 +159,10 @@ const char* LaneTitle(const Field* f) {
 }
 IColor FieldColor(const Field* f) { return f->color == 1 ? kRed : (f->color == 2 ? kBarRange : kBarValue); }
 
-int EffectiveTab(Oddstep& p) { return (p.mTab == 1 && p.Pat().tracks[p.mTrack].drum) ? 0 : p.mTab; }
+int EffectiveTab(Oddstep& p) {
+  const int t = std::clamp(p.mTab, 0, kNumTabs - 1);
+  return (t == kTabPitch && p.Pat().tracks[p.mTrack].drum) ? kTabNote : t;
+}
 
 // ---------------------------------------------------------------- the step grid and track headers
 
@@ -187,10 +199,10 @@ public:
       const char letter[2] = { (char)('A' + t), 0 };
       g.DrawText(Txt(g, 17.f, kWhite, kBold), letter, badge);
       char info[48];
-      std::snprintf(info, sizeof info, "%s  Ch%d  %s%s", tr.drum ? "Drum" : "Mel", tr.channel, NoteName(tr.baseNote).c_str(),
+      std::snprintf(info, sizeof info, "Ch%d  %s%s", tr.channel, NoteName(tr.baseNote).c_str(),
                     tr.length ? (std::string("  len ") + std::to_string(len)).c_str() : "");
       Label(g, info, IRECT(h.L + 48, y, h.R - 48, y + kRowH), 15.f, tr.mute ? kInkOff : kInkSoft, kSemi);
-      const IRECT m = MuteRect(t);
+      const IRECT m = MuteRect(row);
       g.FillRoundRect(tr.mute ? kInk : kCard, m, 5.f);
       g.DrawRoundRect(tr.mute ? kInk : kLine, m.GetPadded(-0.5f), 5.f, nullptr, 1.f);
       g.DrawText(Txt(g, 15.f, tr.mute ? kWhite : kInkSoft, kBold), "M", m);
@@ -222,7 +234,7 @@ public:
 
   bool IsDirty() override {
     std::string k = std::to_string(mP.mRev) + "/" + std::to_string(mP.mTrack) + "/" + std::to_string(mP.mStep) + "/" +
-                    std::to_string(mP.mPage) + (mP.mTrackView ? "t" : "s") + (mP.Playing() ? "p" : "-");
+                    std::to_string(mP.mPage) + "/" + std::to_string(mP.mBank) + (mP.mTrackView ? "t" : "s") + (mP.Playing() ? "p" : "-");
     if (mP.Playing()) for (int t = 0; t < odd::kTracks; t++) k += "," + std::to_string(mP.PlayingStep(t));
     if (k != mKey) { mKey = k; return true; }
     return IControl::IsDirty();
@@ -237,7 +249,7 @@ public:
     if (x <= kHeadR) { mP.mPage = row; mP.Touch(); return; }
 #endif
     if (x <= kHeadR) {
-      if (MuteRect(t).Contains(x, y)) { mP.Edit([t](Pattern& pat) { pat.tracks[t].mute = !pat.tracks[t].mute; }); return; }
+      if (MuteRect(row).Contains(x, y)) { mP.Edit([t](Pattern& pat) { pat.tracks[t].mute = !pat.tracks[t].mute; }); return; }
       mP.mTrack = t; mP.mTrackView = true; mP.Touch();
       mDragTrack = t; mDownX = x; mDownY = y;   // dragging a header exports that track
       return;
@@ -261,7 +273,7 @@ public:
       if (std::fabs(x - mDownX) + std::fabs(y - mDownY) > 6) {
         const int t = mDragTrack; mDragTrack = -1;
         const std::string path = mP.TempMidiPath(t);
-        if (mP.WriteMidiFile(path.c_str(), t)) GetUI()->InitiateExternalFileDragDrop(path.c_str(), IRECT(kHeadL, RowY(t), kHeadR, RowY(t) + kRowH));
+        if (mP.WriteMidiFile(path.c_str(), t)) GetUI()->InitiateExternalFileDragDrop(path.c_str(), IRECT(kHeadL, mDownY - kRowH / 2, kHeadR, mDownY + kRowH / 2));
       }
       return;
     }
@@ -275,7 +287,7 @@ public:
 
 private:
   static int RowAt(float y) { for (int r = 0; r < kRows; r++) if (y >= RowY(r) && y < RowY(r) + kRowH) return r; return -1; }
-  static IRECT MuteRect(int t) { const float y = RowY(t); return IRECT(kHeadR - 40, y + 10, kHeadR - 10, y + 38); }
+  static IRECT MuteRect(int row) { const float y = RowY(row); return IRECT(kHeadR - 40, y + 10, kHeadR - 10, y + 38); }
   Oddstep& mP;
   std::string mKey;
   int mDragTrack = -1, mPaint = -1, mPaintTrack = 0, mPaintRow = 0;
@@ -515,8 +527,9 @@ private:
   void DrawStep(IGraphics& g, const Pattern& pat, int t, float L, float R) {
     const Step& s = pat.tracks[t].steps[mP.mStep];
     const bool drum = pat.tracks[t].drum;
-    const Field* fields[] = { &kOn, &kChance, &kVelocity, &kPitch, &kPitchVar, &kPitchRange, &kGate, &kGateVar, &kGateRange,
-                              &kRatchet, &kRatchetType, &kRatchetChance, &kRatchetVar, &kTie, &kNudge };
+    std::vector<const Field*> fields = { &kOn, &kChance, &kVelocity, &kVelVar, &kVelRange };
+    if (!drum) for (const Field* f : { &kPitch, &kPitchVar, &kPitchRange }) fields.push_back(f);
+    for (const Field* f : { &kGate, &kGateVar, &kGateRange, &kRatchet, &kRatchetType, &kRatchetChance, &kRatchetVar, &kTie, &kNudge }) fields.push_back(f);
     float y = mRECT.T + 84;
     for (const Field* f : fields) {
       const bool dim = drum && (f == &kPitchVar || f == &kPitchRange);
@@ -529,22 +542,24 @@ private:
       if (f == &kOn || f == &kTie) kind = Row::kToggle;
       else if (f == &kRatchetType) kind = Row::kCycle;
       if (!dim && !(drum && f == &kPitch)) mRows.push_back({ kind, IRECT(L, y - 4, R, y + 42), f, 0, v, false });
-      y += 51;
+      y += 46;
     }
   }
 
   void DrawTrack(IGraphics& g, const Pattern& pat, int t, float L, float R) {
     const Track& tr = pat.tracks[t];
-    // Drum / Melodic
-    const IRECT seg(L, mRECT.T + 82, R, mRECT.T + 124);
-    for (int k = 0; k < 2; k++) {
+    // Drum / Melodic: Oddstep One only (Oddstep's tracks are drums)
+    const IRECT seg(L, mRECT.T + 82, R, mRECT.T + (ODD_SINGLE ? 124 : 82));
+    for (int k = 0; k < (ODD_SINGLE ? 2 : 0); k++) {
       const IRECT h = k == 0 ? seg.GetFromLeft(seg.W() / 2) : seg.GetFromRight(seg.W() / 2);
       const bool on = (k == 0) == (tr.drum != 0);
       g.FillRoundRect(on ? kRed : kWhite, h, k == 0 ? 8.f : 0.f, k == 0 ? 0.f : 8.f, k == 0 ? 0.f : 8.f, k == 0 ? 8.f : 0.f);
       g.DrawText(Txt(g, 16.f, on ? kWhite : kInk, kBold), k == 0 ? "Drum" : "Melodic", h);
     }
-    g.DrawRoundRect(kLine, seg.GetPadded(-0.75f), 8.f, nullptr, 1.5f);
-    mRows.push_back({ Row::kSeg, seg, nullptr, kSetDrum, tr.drum, false });
+    if (ODD_SINGLE) {
+      g.DrawRoundRect(kLine, seg.GetPadded(-0.75f), 8.f, nullptr, 1.5f);
+      mRows.push_back({ Row::kSeg, seg, nullptr, kSetDrum, tr.drum, false });
+    }
 
     // settings, two columns
     char b[32];
@@ -552,12 +567,12 @@ private:
     std::vector<int> ids;
     auto add = [&](const char* k, const std::string& v, int id) { cells.push_back({ k, v }); ids.push_back(id); };
     add("MIDI channel", std::to_string(tr.channel), kSetChannel);
-    add(tr.drum ? "Note (fixed)" : "Base note", NoteName(tr.baseNote), kSetNote);
+    add(tr.drum ? "Note" : "Base note", NoteName(tr.baseNote), kSetNote);
     std::snprintf(b, sizeof b, tr.length ? "%d steps" : "Pattern (%d)", TrackLen(pat, t)); add("Length", b, kSetLength);
     add("Clock division", kDivNames[std::min<int>(tr.division, odd::kNumDivisions - 1)], kSetDivision);
     add("Direction", kDirNames[std::min<int>(tr.direction, odd::kNumDirections - 1)], kSetDirection);
     std::snprintf(b, sizeof b, tr.swing < 0 ? "Pattern (%d%%)" : "%d%% (own)", tr.swing < 0 ? pat.swing : tr.swing); add("Swing", b, kSetSwing);
-    add("Scale", tr.drum ? "\xE2\x80\x94 (drum)" : (tr.scale < 0 ? std::string("Pattern (") + odd::ScaleName(pat.scale) + ")" : std::string(odd::ScaleName(tr.scale))), kSetScale);
+    if (ODD_SINGLE) add("Scale", tr.drum ? "\xE2\x80\x94 (drum)" : (tr.scale < 0 ? std::string("Pattern (") + odd::ScaleName(pat.scale) + ")" : std::string(odd::ScaleName(tr.scale))), kSetScale);
     const float cw = (R - L - 8) / 2, ch = 54;
     float y = seg.B + 12;
     for (size_t k = 0; k <= cells.size(); k++) {
@@ -577,13 +592,13 @@ private:
       Label(g, cells[k].second, IRECT(c.L + 10, c.T + 24, c.R - 8, c.B - 5), 17.f, off ? kInkOff : kInk, kBold);
       if (!off) mRows.push_back({ ids[k] == kSetNote ? Row::kDragValue : Row::kMenu, c, nullptr, ids[k], tr.baseNote, false });
     }
-    y += 4 * (ch + 8) + 10;
+    y += ((cells.size() + 2) / 2) * (ch + 8) + 10;
 
     // the same settings for every step
     Label(g, "SET ALL STEPS", IRECT(L, y, R, y + 20), 14.f, kInkDim, kBold);
     y += 30;
     const int len = TrackLen(pat, t);
-    std::vector<const Field*> all = { &kChance, &kVelocity };
+    std::vector<const Field*> all = { &kChance, &kVelocity, &kVelVar };
     if (!tr.drum) all.push_back(&kPitchVar);
     for (const Field* f : { &kGate, &kGateVar, &kRatchetChance, &kNudge }) all.push_back(f);
     for (const Field* f : all) {
@@ -593,7 +608,7 @@ private:
       const float frac = (float)(v0 - f->lo) / (float)(f->hi - f->lo);
       DrawSliderRow(g, L, R, y, f->name, mixed ? "mixed" : f->text(pat, t, tr.steps[0]), mixed ? (f->bipolar ? 0.5f : 0.f) : frac, f->bipolar, false);
       mRows.push_back({ Row::kSlider, IRECT(L, y - 4, R, y + 42), f, 0, v0, true });
-      y += 51;
+      y += 46;
     }
   }
 
@@ -768,7 +783,6 @@ void BuildUI(IGraphics* g, Oddstep& p)
     }
 #endif
     // labels
-    if (!ODD_SINGLE) Label(gr, "PAGE (16 STEPS EACH)", IRECT(kHeadL, kPageRowT, kHeadR, kPageRowB), 14.f, kInkDim, kBold);
     gr.DrawLine(kLine, kGridL, kTabsB, kGridR, kTabsB, nullptr, 1.5f);
   }));
 
@@ -788,8 +802,12 @@ void BuildUI(IGraphics* g, Oddstep& p)
     ->Menu([&p](IPopupMenu& m) { for (int l = 1; l <= odd::kSteps; l++) { auto* it = m.AddItem((std::to_string(l) + " steps").c_str()); if (l == p.Pat().length) it->SetChecked(true); } },
            [&p](int i) { p.Edit([i](Pattern& pat) { pat.length = (uint8_t)(i + 1); }); if (p.mPage * 16 >= i + 1) { p.mPage = i / 16; p.Touch(); } })
     ->SetTooltip("Pattern length. A track can have its own length in its settings.");
-  auto* scaleBtn = hdr(next(ODD_SINGLE ? 160 : 178), ODD_SINGLE ? 160 : 178, [&p]() { return std::string(kRootNames[p.Pat().root]) + " " + odd::ScaleName(p.Pat().scale); }, nullptr);
-  scaleBtn->SetTooltip("Scale");
+  // the scale is for melodic tracks: Oddstep One only (Oddstep's tracks are drums)
+  Btn* scaleBtn = nullptr;
+  if (ODD_SINGLE) {
+    scaleBtn = hdr(next(160), 160, [&p]() { return std::string(kRootNames[p.Pat().root]) + " " + odd::ScaleName(p.Pat().scale); }, nullptr);
+    scaleBtn->SetTooltip("Scale");
+  }
   hdr(next(108, 14), 108, [&p]() { return "Swing " + std::to_string(p.Pat().swing) + "%"; }, nullptr)
     ->Menu([&p](IPopupMenu& m) { for (int s = 50; s <= 75; s++) { auto* it = m.AddItem((std::to_string(s) + "%").c_str()); if (s == p.Pat().swing) it->SetChecked(true); } },
            [&p](int i) { p.Edit([i](Pattern& pat) { pat.swing = (uint8_t)(50 + i); }); });
@@ -853,6 +871,10 @@ void BuildUI(IGraphics* g, Oddstep& p)
     g->AttachControl(new Btn(IRECT(rx + 272, kPageRowT, kGridR, kPageRowB), L("Fill all rows"), [&p](IControl*) { p.FillAllPages(p.mPage, 0); }));
   }
 #else
+  // which 8 of the 16 tracks the grid shows
+  for (int b = 0; b < 2; b++)
+    g->AttachControl(new Btn(IRECT(kHeadL + b * 136, kPageRowT, kHeadL + b * 136 + (b ? 126 : 130), kPageRowB), L(b ? "Tracks 9\xE2\x80\x93" "16" : "Tracks 1\xE2\x80\x93" "8"),
+      [&p, b](IControl*) { if (p.mBank != b) { p.mBank = b; p.mTrack = b * 8 + (p.mTrack % 8); p.Touch(); } }, [&p, b]() { return p.mBank == b; }, Btn::kPlain, 16.f));
   // page row
   for (int pg = 0; pg < 4; pg++) {
     g->AttachControl((new Btn(IRECT(kGridL + pg * 52, kPageRowT, kGridL + pg * 52 + 46, kPageRowB), L(std::to_string(pg + 1).c_str()),
@@ -874,15 +896,20 @@ void BuildUI(IGraphics* g, Oddstep& p)
   g->AttachControl(new Grid(p));
 
   // tabs and dice amount
-  static const char* const kTabNames[4] = { "Note", "Pitch", "Gate length", "Ratchet" };
-  for (int tb = 0; tb < 4; tb++) {
-    const float x = kGridL + tb * 150;
-    g->AttachControl((new Btn(IRECT(x, kTabsT, x + 144, kTabsB),
-      [&p, tb]() { return std::string(tb == 1 && p.Pat().tracks[p.mTrack].drum ? "Pitch (drum: off)" : kTabNames[tb]); },
-      [&p, tb](IControl*) { p.mTab = tb; p.Touch(); }, [&p, tb]() { return EffectiveTab(p) == tb; }, Btn::kTab, 18.f))
-      ->Enabled([&p, tb]() { return !(tb == 1 && p.Pat().tracks[p.mTrack].drum); }));
+  static const char* const kTabNames[kNumTabs] = { "Note chance", "Velocity", "Pitch", "Gate length", "Ratchet" };
+  {
+    float x = kGridL;
+    for (int tb = 0; tb < kNumTabs; tb++) {
+      if (!ODD_SINGLE && tb == kTabPitch) continue;   // Oddstep's tracks are drums
+      const float w = ODD_SINGLE ? 124 : 150;
+      g->AttachControl((new Btn(IRECT(x, kTabsT, x + w, kTabsB),
+        [&p, tb]() { return std::string(tb == kTabPitch && p.Pat().tracks[p.mTrack].drum ? "Pitch (off)" : kTabNames[tb]); },
+        [&p, tb](IControl*) { p.mTab = tb; p.Touch(); }, [&p, tb]() { return EffectiveTab(p) == tb; }, Btn::kTab, 17.f))
+        ->Enabled([&p, tb]() { return !(tb == kTabPitch && p.Pat().tracks[p.mTrack].drum); }));
+      x += w + 4;
+    }
   }
-  g->AttachControl((new Btn(IRECT(kGridR - 200, kTabsT + 4, kGridR, kTabsB - 6), [&p]() { return "Dice amount: " + std::to_string((int)std::lround(p.mAmount * 100)) + "%"; }, nullptr))
+  g->AttachControl((new Btn(IRECT(kGridR - 180, kTabsT + 4, kGridR, kTabsB - 6), [&p]() { return "Dice amount: " + std::to_string((int)std::lround(p.mAmount * 100)) + "%"; }, nullptr))
     ->Menu([&p](IPopupMenu& m) { for (int a = 10; a <= 100; a += 10) { auto* it = m.AddItem((std::to_string(a) + "%").c_str()); if (std::lround(p.mAmount * 100) == a) it->SetChecked(true); } },
            [&p](int i) { p.mAmount = (i + 1) / 10.0; p.Touch(); }))
     ->SetTooltip("How far the dice move values: 10% nudges, 100% rerolls. Alt-click a dice to roll that lane on every track.");
@@ -893,7 +920,7 @@ void BuildUI(IGraphics* g, Oddstep& p)
   auto* picker = new ScalePicker(p);
   g->AttachControl(picker);
   picker->Hide(!p.mScalePicker);
-  scaleBtn->Down([&p, picker](IControl*, const IMouseMod&) { p.mScalePicker = true; picker->Hide(false); picker->SetDirty(false); });
+  if (scaleBtn) scaleBtn->Down([&p, picker](IControl*, const IMouseMod&) { p.mScalePicker = true; picker->Hide(false); picker->SetDirty(false); });
 
   p.mOnChanged = [g]() { (void)g; };
 }

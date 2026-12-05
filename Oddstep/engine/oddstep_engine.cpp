@@ -77,7 +77,7 @@ static double Roll(uint32_t seed, int track, int64_t key, int what)
   return (double)(h >> 11) * (1.0 / 9007199254740992.0);
 }
 
-enum { kRollNote = 1, kRollPitch, kRollPitchAmt, kRollGate, kRollGateAmt, kRollRatchet, kRollRatchetVar, kRollRatchetAmt, kRollDir, kRollSlip };
+enum { kRollNote = 1, kRollPitch, kRollPitchAmt, kRollGate, kRollGateAmt, kRollRatchet, kRollRatchetVar, kRollRatchetAmt, kRollDir, kRollSlip, kRollVel, kRollVelAmt };
 
 static int TrackLength(const Pattern& p, const Track& t)
 {
@@ -193,7 +193,11 @@ void CollectNotes(const Pattern& p, double fromPpq, double toPpq, std::vector<No
         hits = 2 + (int)(Roll(p.seed, ti, key, kRollRatchetAmt) * 3); // 2-4
       }
 
-      const uint8_t vel = muted(kLaneVelocity) ? 100 : (uint8_t)std::clamp<int>(s.velocity, 1, 127);
+      int velocity = muted(kLaneVelocity) ? 100 : s.velocity;
+      if (!muted(kLaneVelocityVar) && !muted(kLaneVelocityRange) && s.velocityRange > 0 &&
+          Roll(p.seed, ti, key, kRollVel) * 100.0 < s.velocityVarChance)
+        velocity += (int)std::lround((Roll(p.seed, ti, key, kRollVelAmt) * 2.0 - 1.0) * std::min<int>(s.velocityRange, 64));
+      const uint8_t vel = (uint8_t)std::clamp(velocity, 1, 127);
       if (hits == 1) {
         out.push_back({ onPpq, noteLen, t.channel, (uint8_t)note, vel, (uint8_t)ti });
         continue;
@@ -375,13 +379,14 @@ std::vector<uint8_t> ExportMidi(const Pattern& p, int bars, int track, double te
 void InitPattern(Pattern& p)
 {
   p = Pattern();
-  // A-D drums (kick, snare, closed hat, open hat in General MIDI), E-H melodic, one MIDI channel each
-  static const uint8_t notes[kTracks] = { 36, 38, 42, 46, 60, 48, 72, 60 };
+  // General MIDI drums: kick, snare, closed hat, open hat, clap, rim, toms, crash, ride, pedal hat, cowbell,
+  // tambourine, shaker. The engine's defaults; Oddstep puts them all on channel 10, Oddstep One's one track is melodic.
+  static const uint8_t notes[kTracks] = { 36, 38, 42, 46, 39, 37, 43, 47, 50, 49, 51, 41, 44, 56, 54, 70 };
   for (int t = 0; t < kTracks; t++) {
     Track& tr = p.tracks[t];
     tr = Track();
-    tr.drum = t < 4;
-    tr.channel = (uint8_t)(t + 1);
+    tr.drum = 1;
+    tr.channel = (uint8_t)((t % 16) + 1);
     tr.baseNote = notes[t];
     for (Step& s : tr.steps) s = Step();
   }

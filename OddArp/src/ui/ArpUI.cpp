@@ -18,7 +18,7 @@ namespace {
 constexpr float kPad = 28, kHeaderH = 80;
 constexpr float kArpL = 28, kArpR = 532, kChanceL = 552, kChanceR = 1572, kPanelT = 100, kPanelB = 516;
 constexpr float kNotesT = 532, kNotesB = 592;
-constexpr float kTabsT = 612, kTabsB = 656, kLanesT = 672, kLaneH = 140;
+constexpr float kTabsT = 612, kTabsB = 656, kLanesT = 672, kLaneH = 106;
 constexpr float kHeadR = 294, kGridL = 312, kCellW = 46, kCellPitch = 51, kBeatGap = 10;
 float CellX(int j) { return kGridL + j * kCellPitch + (j / 4) * kBeatGap; }
 constexpr float kGridR = kGridL + 15 * kCellPitch + 3 * kBeatGap + kCellW;
@@ -182,7 +182,7 @@ public:
   void OnMouseDrag(float x, float, float, float, const IMouseMod& mod) override { if (mActive >= 0) Drag(x, mod); }
 
 private:
-  enum { kNoteChance, kVelVar, kJumpChance, kJumpRange, kRatchetChance, kRepeats, kType, kGateChance, kGateRange, kNumRows };
+  enum { kNoteChance, kVelVar, kJumpChance, kJumpRange, kRatchetChance, kRepeats, kType, kGateChance, kGateRange, kTieChance, kNumRows };
   struct Row { std::string name, text; float a, b; bool range, chance; };
   Row RowFor(int k) const {
     const Settings& s = mP.Set();
@@ -196,7 +196,8 @@ private:
     case kRepeats: return { "Repeats (a new count each time)", std::to_string(s.repMin) + " \xE2\x80\x93 " + std::to_string(s.repMax), f(s.repMin, 2, 8), f(s.repMax, 2, 8), true, false };
     case kType: return { "Type", kTypeNames[std::min<int>(s.ratchetType, 3)], 0, 0, false, false };
     case kGateChance: return { "Chance the gate changes", Pct(s.gateChance), 0, f(s.gateChance, 0, 100), false, true };
-    default: return { "Gate range", Pct(s.gateMin) + " \xE2\x80\x93 " + Pct(s.gateMax), f(s.gateMin, 5, 100), f(s.gateMax, 5, 100), true, false };
+    case kGateRange: return { "Gate range", Pct(s.gateMin) + " \xE2\x80\x93 " + Pct(s.gateMax), f(s.gateMin, 5, 100), f(s.gateMax, 5, 100), true, false };
+    default: return { "Chance to tie (holds into the next note)", Pct(s.tieChance), 0, f(s.tieChance, 0, 100), false, true };
     }
   }
   float Frac(int k, float x) const { const IRECT r = RowRect(k); return std::clamp((x - r.L) / r.W(), 0.f, 1.f); }
@@ -214,6 +215,7 @@ private:
       case kRepeats: { const int v = val(2, 8); if (end == 0) s.repMin = (uint8_t)std::min(v, (int)s.repMax); else s.repMax = (uint8_t)std::max(v, (int)s.repMin); break; }
       case kGateChance: s.gateChance = (uint8_t)val(0, 100); break;
       case kGateRange: { const int v = val(5, 100); if (end == 0) s.gateMin = (uint8_t)std::min(v, (int)s.gateMax); else s.gateMax = (uint8_t)std::max(v, (int)s.gateMin); break; }
+      case kTieChance: s.tieChance = (uint8_t)val(0, 100); break;
       }
     }, mFirst);
     mFirst = false;
@@ -223,8 +225,8 @@ private:
     return IRECT(mRECT.L + 20 + col * (w + 12), mRECT.T + 58 + row * 182, mRECT.L + 20 + col * (w + 12) + w, mRECT.T + 58 + row * 182 + 172); }
   IRECT DiceRect(int c) const { const IRECT r = CardRect(c); return IRECT(r.L + 14, r.T + 10, r.L + 46, r.T + 42); }
   IRECT RowRect(int k) const {
-    static const int card[kNumRows] = { 0, 0, 1, 1, 2, 2, 2, 3, 3 };
-    static const int line[kNumRows] = { 0, 1, 0, 1, 0, 1, 2, 0, 1 };
+    static const int card[kNumRows] = { 0, 0, 1, 1, 2, 2, 2, 3, 3, 3 };
+    static const int line[kNumRows] = { 0, 1, 0, 1, 0, 1, 2, 0, 1, 2 };
     const IRECT r = CardRect(card[k]);
     const float t = r.T + 54 + line[k] * 38;
     return IRECT(r.L + 16, t, r.R - 16, t + 34);
@@ -286,7 +288,7 @@ std::vector<LaneDef> LanesFor(int tab) {
   case 0: return { { "Note chance", oarp::kLNote, 0, 100, 0, kRed } };
   case 1: return { { "Octave", oarp::kLOctave, -2, 2, 2, kBarValue }, { "Jump chance", oarp::kLJump, 0, 100, 0, kRed } };
   case 2: return { { "Ratchet chance", oarp::kLRatchet, 0, 100, 0, kRed }, { "Repeats", oarp::kLRepeats, 2, 8, 1, kBarRange } };
-  case 3: return { { "Gate length", oarp::kLGate, 5, 100, 0, kBarValue }, { "Gate chance", oarp::kLGateChance, 0, 100, 0, kRed } };
+  case 3: return { { "Gate length", oarp::kLGate, 5, 100, 0, kBarValue }, { "Gate chance", oarp::kLGateChance, 0, 100, 0, kRed }, { "Tie chance", oarp::kLTie, 0, 100, 0, kBarRange } };
   default: return { { "Velocity", oarp::kLVelocity, 10, 100, 0, kBarValue } };
   }
 }
@@ -294,7 +296,7 @@ int Get(const LaneStep& L, int lane, int end = 1) {
   switch (lane) {
   case oarp::kLNote: return L.note; case oarp::kLOctave: return L.octave; case oarp::kLJump: return L.jump;
   case oarp::kLRatchet: return L.ratchet; case oarp::kLRepeats: return end == 0 ? L.repMin : L.repMax;
-  case oarp::kLGate: return L.gate; case oarp::kLGateChance: return L.gateChance; default: return L.velocity;
+  case oarp::kLGate: return L.gate; case oarp::kLGateChance: return L.gateChance; case oarp::kLTie: return L.tie; default: return L.velocity;
   }
 }
 void Put(LaneStep& L, int lane, int v, int end = 1) {
@@ -302,7 +304,8 @@ void Put(LaneStep& L, int lane, int v, int end = 1) {
   case oarp::kLNote: L.note = (uint8_t)v; break; case oarp::kLOctave: L.octave = (int8_t)v; break; case oarp::kLJump: L.jump = (uint8_t)v; break;
   case oarp::kLRatchet: L.ratchet = (uint8_t)v; break;
   case oarp::kLRepeats: if (end == 0) L.repMin = (uint8_t)std::min<int>(v, L.repMax); else L.repMax = (uint8_t)std::max<int>(v, L.repMin); break;
-  case oarp::kLGate: L.gate = (uint8_t)v; break; case oarp::kLGateChance: L.gateChance = (uint8_t)v; break; default: L.velocity = (uint8_t)v; break;
+  case oarp::kLGate: L.gate = (uint8_t)v; break; case oarp::kLGateChance: L.gateChance = (uint8_t)v; break;
+  case oarp::kLTie: L.tie = (uint8_t)v; break; default: L.velocity = (uint8_t)v; break;
   }
 }
 std::string Sub(int lane, int source) {
@@ -311,14 +314,15 @@ std::string Sub(int lane, int source) {
   if (lane == oarp::kLGate) return "% of a step";
   if (lane == oarp::kLVelocity) return "% of the played velocity";
   if (source == oarp::kKnobs) return "not used: Knobs only";
-  static const char* const knob[] = { "Note", "", "Octave jump", "Ratchet", "", "", "Gate" };
   if (source == oarp::kLanes) return "the chance itself";
-  return std::string("\xC3\x97 the ") + knob[lane] + " knob";
+  const char* knob = lane == oarp::kLNote ? "Note" : lane == oarp::kLJump ? "Octave jump" : lane == oarp::kLRatchet ? "Ratchet"
+                   : lane == oarp::kLTie ? "tie" : "Gate";
+  return std::string("\xC3\x97 the ") + knob + " knob";
 }
 
 class Lanes : public IControl {
 public:
-  Lanes(OddArpPlugin& p) : IControl(IRECT(kPad, kLanesT, kGridR, kLanesT + 2 * kLaneH)), mP(p) {}
+  Lanes(OddArpPlugin& p) : IControl(IRECT(kPad, kLanesT, kGridR, kLanesT + 3 * kLaneH)), mP(p) {}
   void Draw(IGraphics& g) override {
     const Settings& s = mP.Set();
     const auto lanes = LanesFor(mP.mTab);
@@ -336,8 +340,8 @@ public:
       g.FillRoundRect(kWhite, dr, 8.f);
       g.DrawRoundRect(kLine, dr.GetPadded(-0.75f), 8.f, nullptr, 1.5f);
       DrawDice(g, dr.GetPadded(-11.f), kRed);
-      Label(g, d.name, IRECT(dr.R + 12, y0 + 40, kHeadR, y0 + 62), 17.f, kInk, kBold);
-      Label(g, Sub(d.lane, s.source), IRECT(dr.R + 12, y0 + 62, kHeadR, y0 + 82), 14.f, kInkDim, kRegular);
+      Label(g, d.name, IRECT(dr.R + 12, y0 + 34, kHeadR, y0 + 56), 17.f, kInk, kBold);
+      Label(g, Sub(d.lane, s.source), IRECT(dr.R + 12, y0 + 56, kHeadR, y0 + 76), 14.f, kInkDim, kRegular);
       for (int j = 0; j < 16; j++) {
         const int i = mP.mPage * 16 + j;
         const LaneStep& L = s.lanes[i];
@@ -396,9 +400,9 @@ public:
   }
   void OnMouseDrag(float x, float y, float, float, const IMouseMod& mod) override { if (mRow >= 0) Paint(x, y, mod); }
 private:
-  static constexpr float kMax = 84.f, kBottom = 112.f;
-  static IRECT MuteRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kPad, y0 + 40, kPad + 40, y0 + 84); }
-  static IRECT DiceRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kPad + 46, y0 + 40, kPad + 90, y0 + 84); }
+  static constexpr float kMax = 62.f, kBottom = 82.f;
+  static IRECT MuteRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kPad, y0 + 34, kPad + 40, y0 + 78); }
+  static IRECT DiceRect(int r) { const float y0 = kLanesT + r * kLaneH; return IRECT(kPad + 46, y0 + 34, kPad + 90, y0 + 78); }
   float ValueAt(const LaneDef& d, float y) const {
     const float y0 = kLanesT + mRow * kLaneH, bottom = y0 + kBottom;
     return d.lo + std::clamp((bottom - y) / kMax, 0.f, 1.f) * (d.hi - d.lo);
@@ -512,7 +516,7 @@ void BuildUI(IGraphics* g, OddArpPlugin& p)
   g->AttachControl(new Btn(IRECT(rx + 266, kTabsT + 4, 1572, kTabsB - 4), L("Reset lanes"), [&p](IControl*) { p.ResetLanes(); }));
   g->AttachControl(new Lanes(p));
   // beside the lanes: what they do with the knobs (short lines: text doesn't wrap)
-  g->AttachControl(new DrawFn(IRECT(kGridR + 24, kLanesT + 24, 1572, kLanesT + 2 * kLaneH), [&p](IGraphics& gr, const IRECT& r) {
+  g->AttachControl(new DrawFn(IRECT(kGridR + 24, kLanesT + 24, 1572, kLanesT + 3 * kLaneH), [&p](IGraphics& gr, const IRECT& r) {
     const int src = p.Set().source;
     std::vector<const char*> lines;
     if (src == oarp::kBoth) lines = { "Knobs + lanes:", "each step's bar scales its knob.", "", "A lane at 100% (or muted):", "the knob works alone.", "", "A knob at 100%:", "the bars are the chances." };

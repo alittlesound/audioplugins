@@ -183,3 +183,9 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   won't open a VST3 without an audio output, and Logic on Apple silicon hosts MIDI FX out of process and had a blank
   editor with no audio bus. The AU test also opens the AU out of process (AUAudioUnit, LoadOutOfProcess) and checks
   the editor through requestViewController. Live never lists AU MIDI effects: use the VST3 there.
+- Oddstep is now the drum version: 16 tracks (`odd::kTracks`), shown 8 at a time (`mBank`, "Tracks 1-8 / 9-16" in the
+  page row), all drum (GM notes, channel 10), no Pitch tab or Scale button. Oddstep One keeps melodic + scale.
+  Velocity variation chance and range per step (lanes `kLaneVelocityVar`/`kLaneVelocityRange`, Velocity tab).
+  State version 3 (16 tracks changed the pattern size; 1 and 2 were never released).
+- OddArp: tie chance (Gate card knob + `kLTie` lane, starts muted); a tied note lasts 1.05 steps (legato overlap).
+  Window 1600 x 1008 so three lanes fit (AU test `-DODD_VIEW_H=756`). State version 2.

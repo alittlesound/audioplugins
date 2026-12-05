@@ -19,14 +19,14 @@ keeps its place in the bar).
 | Note | chance a note plays; velocity variation |
 | Octave jump | chance a note jumps; jump range (e.g. -1 to +2 octaves) |
 | Ratchet | chance a note ratchets; repeats range (a new count each time, e.g. 2-5); type: even, accel, decel, any |
-| Gate | chance the gate changes; gate range |
+| Gate | chance the gate changes; gate range; chance to tie (the note holds into the next one: legato on a mono synth) |
 
 Each card's dice rolls its settings; **Dice amount** sets how far.
 
 ## Lanes
 
 1-32 steps that loop on their own, whatever you hold: note chance, a fixed octave shift, jump
-chance, ratchet chance, a repeats range per step, gate length and chance, velocity. **Chance from**:
+chance, ratchet chance, a repeats range per step, gate length and chance, tie chance, velocity. **Chance from**:
 
 - **Knobs + lanes**: each step's bar scales its knob (lanes at 100% or muted: the knobs alone; a knob at
   100%: the bars are the chances).
