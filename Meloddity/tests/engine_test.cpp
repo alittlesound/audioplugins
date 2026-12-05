@@ -296,6 +296,29 @@ int main()
     CHECK(offs == ons);
   }
 
+  // ---- picking a scale moves the faders into it
+  {
+    //                  C   C#  D   Eb  E   F   F#  G   Ab  A   Bb  B
+    const uint8_t maj[12] = { 90, 0, 40, 0, 70, 30, 0, 80, 0, 50, 0, 20 };   // set up for a major key
+    uint8_t out[12];
+    MoveFadersToScale(maj, kMajor, kMinor, out);
+    CHECK(out[0] == 90 && out[2] == 40 && out[5] == 30 && out[7] == 80);       // shared steps stay
+    CHECK(out[3] == 70 && out[8] == 50 && out[10] == 20);                      // 3rd, 6th, 7th move down
+    CHECK(out[4] == 0 && out[9] == 0 && out[11] == 0);                         // and leave nothing behind
+    for (int i = 0; i < 12; i++) if (!InScale(kMinor, i)) CHECK(out[i] == 0);
+    uint8_t back[12];
+    MoveFadersToScale(out, kMinor, kMajor, back);                              // and back again
+    for (int i = 0; i < 12; i++) CHECK(back[i] == maj[i]);
+    // a raised fader outside the scale moves to the nearest note in it
+    uint8_t chrom[12] = { 90, 0, 40, 0, 70, 30, 60, 80, 0, 50, 0, 20 };        // F# raised in major
+    MoveFadersToScale(chrom, kMajor, kMajor, out);
+    CHECK(out[6] == 0 && out[5] == 60);                                        // F# -> F (the lower of F and G)
+    // to a five-note scale: everything lands in it, the larger value wins
+    MoveFadersToScale(maj, kMajor, kPentMajor, out);
+    for (int i = 0; i < 12; i++) if (!InScale(kPentMajor, i)) CHECK(out[i] == 0);
+    CHECK(out[4] == 70 && out[0] == 90 && out[7] == 80 && out[9] == 50);
+  }
+
   // ---- settings at their limits don't misbehave
   {
     Settings s = base; s.length = 2; s.noteValue = kV1; s.variation = -100;

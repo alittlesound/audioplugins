@@ -60,6 +60,7 @@ public:
   // ---------------- editor (main thread) ----------------
   mel::Settings Read() const;           // the settings as the parameters and dice have them now
   void SetFromUI(int idx, double v) { SetParamFromUI(idx, v); }   // a parameter changed by the panel (tells the host)
+  void MoveFadersToScale(int oldScale);   // after picking a scale: the faders follow it (see the engine)
   void DiceMelody();
   void DiceRhythm();
   void DiceLfos();                      // new settings for all four LFOs (on/off stays)

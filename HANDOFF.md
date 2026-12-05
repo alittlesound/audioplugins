@@ -176,6 +176,11 @@ The release is tagged `fmdrum81-v1.3.0` on main. Features: the full LXR-02 engin
   seldom) and a new range (low C1-C3, 1-2.5 octaves wide); Dice rhythm sets the four rhythm knobs (mostly 1/16 and
   1/8). Both also roll new seeds. The three panel dice buttons are cream and flash dark green for 250 ms on each
   press (`Btn::kDiceBtn`).
+- Picking a scale on the panel moves the faders into it (`mel::MoveFadersToScale`: step k of the old scale to
+  step k of the new one, so major 3rd -> minor 3rd; raised faders outside the new scale move to the nearest note in
+  it; out-of-scale faders end at 0). Owner's request: harmony follows the scale, and faders left in the old scale
+  made it sound atonal. Picking a key needs nothing (the faders are relative to the root). Automation and loading a
+  project don't move the faders.
 - Like Oddstep and OddArp since their Logic/Live fix: a silent stereo output (`PLUG_CHANNEL_IO "0-2"`) while
   staying an `aumi` MIDI effect, and the AU test also opens it out of process and checks the editor draws.
 - Linux screenshots: the standalone app first shows "Please check the audio settings" (no sound card in the

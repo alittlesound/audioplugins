@@ -392,8 +392,10 @@ void BuildUI(IGraphics* g, MeloddityPlugin& p)
 
   // ---- key
   const float kx0 = kKeyL + 20, kx1 = kRight - 20;
-  g->AttachControl(new ParamCell(IRECT(kx0, kRow1T + 48, kx1, kRow1T + 98), kParamKey, "Key"));
-  g->AttachControl(new ParamCell(IRECT(kx0, kRow1T + 106, kx1, kRow1T + 156), kParamScale, "Scale (for harmony)"));
+  g->AttachControl(new ParamCell(IRECT(kx0, kRow1T + 48, kx1, kRow1T + 98), kParamKey, "Key"))
+    ->SetTooltip("The key: the faders count from its root, so the melody moves with it");
+  g->AttachControl((new ParamCell(IRECT(kx0, kRow1T + 106, kx1, kRow1T + 156), kParamScale, "Scale"))->OnPicked([&p](int before, int) { p.MoveFadersToScale(before); }))
+    ->SetTooltip("The scale, for the faders and harmony. Picking one moves the faders into it (major 3rd to minor 3rd, and so on)");
   g->AttachControl(new ParamCell(IRECT(kx0, kRow1T + 164, kx0 + 118, kRow1T + 214), kParamTranspose, "Transpose", [](double v) { return std::string(v > 0.5 ? "On" : "Off"); }))
     ->SetTooltip("Transpose from keys: the key you play becomes the root");
   g->AttachControl(new ParamCell(IRECT(kx0 + 126, kRow1T + 164, kx1, kRow1T + 214), kParamTransposeCh, "From channel"));

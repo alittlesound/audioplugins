@@ -220,6 +220,18 @@ void MeloddityPlugin::SetParamFromUI(int idx, double v)
   SendParameterValueFromDelegate(idx, GetParam(idx)->GetNormalized(), true);   // the panel shows it
 }
 
+// Picking a scale on the panel moves the faders into it: the major 3rd's value goes to the minor 3rd, and so on,
+// and faders outside the scale go to 0, so the melody stays in the scale that harmony uses. Raising an out-of-scale
+// fader afterwards still works. Picking a key needs nothing: the faders count from the root, so they move with it.
+// Host automation and loading a project don't move the faders.
+void MeloddityPlugin::MoveFadersToScale(int oldScale)
+{
+  uint8_t in[12], out[12];
+  for (int i = 0; i < 12; i++) in[i] = (uint8_t)GetParam(kParamProb0 + i)->Int();
+  mel::MoveFadersToScale(in, oldScale, GetParam(kParamScale)->Int(), out);
+  for (int i = 0; i < 12; i++) SetParamFromUI(kParamProb0 + i, out[i]);
+}
+
 // The dice set the controls to new, musical values (so you can see and tweak what they rolled) and roll new
 // random numbers for the notes.
 void MeloddityPlugin::DiceMelody()

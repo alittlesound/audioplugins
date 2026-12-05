@@ -161,6 +161,8 @@ class ParamCell : public IControl {
 public:
   ParamCell(const IRECT& r, int paramIdx, const char* caption, std::function<std::string(double)> text = nullptr, float pixelsPerStep = 0)
   : IControl(r, paramIdx), mCaption(caption), mText(std::move(text)), mPxPerStep(pixelsPerStep) {}
+  // called after the user picks a new value from the cell's menu, with the old and new values
+  ParamCell* OnPicked(std::function<void(int, int)> f) { mPicked = std::move(f); return this; }
 
   void Draw(IGraphics& g) override {
     const IParam* p = GetParam();
@@ -201,7 +203,11 @@ public:
   }
   void OnPopupMenuSelection(IPopupMenu* menu, int) override {
     const IParam* p = GetParam();
-    if (menu && p && menu->GetChosenItemIdx() >= 0) SetValueFromUserInput(p->ToNormalized(p->GetMin() + menu->GetChosenItemIdx()));
+    if (menu && p && menu->GetChosenItemIdx() >= 0) {
+      const int before = p->Int(), after = (int)p->GetMin() + menu->GetChosenItemIdx();
+      SetValueFromUserInput(p->ToNormalized(after));
+      if (mPicked && after != before) mPicked(before, after);
+    }
   }
   void OnMouseDblClick(float x, float y, const IMouseMod& mod) override { if (!Menu() && GetParam() && GetParam()->Type() != IParam::kTypeBool) SetValueToDefault(); }
   void OnMouseOver(float x, float y, const IMouseMod& m) override { IControl::OnMouseOver(x, y, m); SetDirty(false); }
@@ -221,6 +227,7 @@ private:
   }
   std::string mCaption;
   std::function<std::string(double)> mText;
+  std::function<void(int, int)> mPicked;
   float mPxPerStep;
   IPopupMenu mMenu;
   float mStartY = 0; double mStartV = 0; bool mDragged = false;

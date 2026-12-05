@@ -112,6 +112,34 @@ bool InScale(int scale, int semitone)
   return false;
 }
 
+void MoveFadersToScale(const uint8_t in[12], int oldScale, int newScale, uint8_t out[12])
+{
+  const ScaleDef& a = kScales[Clamp(oldScale, 0, kNumScales - 1)];
+  const ScaleDef& b = kScales[Clamp(newScale, 0, kNumScales - 1)];
+  uint8_t o[12] = {};
+  bool done[12] = {};
+  auto put = [&](int to, uint8_t v) { if (v > o[to]) o[to] = v; };
+  if (a.n == b.n) {   // same number of steps: step k to step k
+    for (int k = 0; k < a.n; k++) { put(b.s[k], in[a.s[k]]); done[a.s[k]] = true; }
+  }
+  for (int i = 0; i < 12; i++) {
+    if (done[i] || in[i] == 0) continue;
+    if (InScale(newScale, i)) { put(i, in[i]); continue; }
+    // the nearest note of the new scale; between two, one the old scale didn't have (the note this one became),
+    // else the lower
+    int best = -1;
+    for (int d = 1; d <= 6 && best < 0; d++) {
+      const int dn = (i - d + 12) % 12, up = (i + d) % 12;
+      const bool inDn = InScale(newScale, dn), inUp = InScale(newScale, up);
+      if (inDn && inUp) best = (!InScale(oldScale, up) && InScale(oldScale, dn)) ? up : dn;
+      else if (inDn) best = dn;
+      else if (inUp) best = up;
+    }
+    if (best >= 0) put(best, in[i]);
+  }
+  for (int i = 0; i < 12; i++) out[i] = o[i];
+}
+
 // ---------------------------------------------------------------- LFOs
 
 double LfoValue(const Lfo& l, int index, uint32_t seed, double ppq, double tempo)

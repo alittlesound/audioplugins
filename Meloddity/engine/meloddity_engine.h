@@ -81,6 +81,10 @@ const char* SyncRateName(int r);
 const char* HarmName(int h);
 double SyncRateQuarters(int r);
 bool InScale(int scale, int semitone);   // is this many semitones above the root in the scale?
+// The faders after switching from one scale to another: each step of the old scale hands its value to the same
+// step of the new one (major 3rd -> minor 3rd), and a raised fader outside the new scale moves to the nearest note
+// in it. Where two values land on one fader the larger stays. Faders outside the new scale end at 0.
+void MoveFadersToScale(const uint8_t in[12], int oldScale, int newScale, uint8_t out[12]);
 
 // LFO output, -1..1, at song position ppq (tempo turns free rates into song time).
 double LfoValue(const Lfo& l, int index, uint32_t seed, double ppq, double tempo);
